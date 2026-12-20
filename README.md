@@ -16,7 +16,7 @@ Profile & Avatar Customization Tool for Blue Protocol: Star Resonance (BPSR)
 **麦麦子名片头像修改工具** 是一款用于修改《星痕共鸣》（Blue Protocol: Star Resonance / BPSR）游戏内名片和头像的 PC 桌面工具。  
 通过替换本地游戏文件的方式，将你喜欢的图片设置为游戏中的名片或头像。
 
-> ⚠ **本工具完全免费且开源（GPL-3.0），请勿购买任何付费副本。修改本地文件可能导致封号风险，请自行决定是否使用。**
+> ⚠ **本工具完全免费且源码公开（MITNC-1.0），请勿购买任何付费副本。修改本地文件可能导致封号风险，请自行决定是否使用。**
 
 ---
 
@@ -235,7 +235,7 @@ pyinstaller build_spec.spec       # 产物在 srcmain/dist/ 下
 
 ## 免责声明
 
-本工具**完全免费且开源**（GPL-3.0，见 [LICENSE](LICENSE)），请勿购买任何付费副本。  
+本工具**完全免费且源码公开**（MITNC-1.0，见 [LICENSE](LICENSE)），请勿购买任何付费副本。  
 原理为修改本地游戏文件，可能导致游戏损坏、数据异常，并存在**封号风险**。  
 请自行决定是否使用，作者不对任何后果负责。
 
@@ -243,9 +243,9 @@ pyinstaller build_spec.spec       # 产物在 srcmain/dist/ 下
 
 ## 许可证
 
-本项目以 **GNU General Public License v3.0（GPL-3.0）** 开源，完整条款见 [LICENSE](LICENSE)。
+本项目以 **MIT + NO CLAUDE License（MITNC-1.0）** 发布，完整条款见 [LICENSE](LICENSE)。
 
-你可以自由使用、修改和分发本程序；修改后的衍生作品必须以相同许可证开源，并保留原始版权声明。
+你可以自由使用、修改和分发本程序；再分发时须保留原始版权与许可声明（含第 2 节排除条款）。Anthropic, PBC 及其关联方、Claude 等被排除方不在授权范围内。
 
 ---
 
@@ -264,7 +264,7 @@ pyinstaller build_spec.spec       # 产物在 srcmain/dist/ 下
 **Maimai BPSR Profile & Avatar Customizer** is a PC desktop tool for modifying in-game profile cards (business cards) and avatars in **Blue Protocol: Star Resonance** (BPSR / 星痕共鸣).  
 It replaces local game files to set your own images as in-game profile cards or avatars.
 
-> ⚠ **This tool is completely free and open source (GPL-3.0). Please do not pay for it. Modifying local game files may result in account suspension. Use at your own risk.**
+> ⚠ **This tool is completely free and source-available (MITNC-1.0). Please do not pay for it. Modifying local game files may result in account suspension. Use at your own risk.**
 
 ---
 
@@ -481,7 +481,7 @@ pyinstaller build_spec.spec       # output in srcmain/dist/
 
 ## Disclaimer
 
-This tool is **completely free** and **open source under GPL-3.0** (see [LICENSE](LICENSE)). Please do not pay for it.  
+This tool is **completely free** and **source-available under MITNC-1.0** (see [LICENSE](LICENSE)). Please do not pay for it.  
 It works by modifying local game files, which may cause game corruption, data anomalies, and **account suspension risk**.  
 Use at your own risk. The author assumes no responsibility for any consequences.
 
@@ -489,9 +489,9 @@ Use at your own risk. The author assumes no responsibility for any consequences.
 
 ## License
 
-This project is open source under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for the full text.
+This project is released under the **MIT + NO CLAUDE License (MITNC-1.0)**. See [LICENSE](LICENSE) for the full text.
 
-You are free to use, modify and redistribute this program; derivative works must be released under the same license with the original copyright notice preserved.
+You are free to use, modify and redistribute this program; redistributions must keep the original copyright and permission notices (including the Section 2 exclusion). Anthropic, PBC, its affiliates, and other Excluded Parties are granted no rights.
 
 ---
 
@@ -510,7 +510,7 @@ You are free to use, modify and redistribute this program; derivative works must
 **麦麦子 BPSR 名刺・アバター変更ツール** は、**星痕共鳴（Blue Protocol: Star Resonance / BPSR）** のゲーム内プロフィールカード（名刺）とアバターを変更するための PC デスクトップツールです。  
 ローカルのゲームファイルを置き換えることで、好きな画像をゲーム内のプロフィールカードやアバターとして設定できます。
 
-> ⚠ **このツールは完全無料のオープンソース（GPL-3.0）です。有料の副本を購入しないでください。ローカルファイルの変更によりアカウント停止のリスクがあります。自己責任でご使用ください。**
+> ⚠ **このツールは完全無料のソース公開（MITNC-1.0）です。有料の副本を購入しないでください。ローカルファイルの変更によりアカウント停止のリスクがあります。自己責任でご使用ください。**
 
 ---
 
@@ -727,7 +727,7 @@ pyinstaller build_spec.spec       # 出力先は srcmain/dist/
 
 ## 免責事項
 
-このツールは**完全無料**のオープンソース（**GPL-3.0**、[LICENSE](LICENSE) 参照）です。有料の副本を購入しないでください。  
+このツールは**完全無料**のソース公開（**MITNC-1.0**、[LICENSE](LICENSE) 参照）です。有料の副本を購入しないでください。  
 ローカルゲームファイルを変更する原理により、ゲームの破損、データ異常、**アカウント停止のリスク**があります。  
 **自己責任**でご使用ください。作者は一切の責任を負いません。
 
@@ -735,9 +735,9 @@ pyinstaller build_spec.spec       # 出力先は srcmain/dist/
 
 ## ライセンス
 
-本プロジェクトは **GNU General Public License v3.0（GPL-3.0）** で公開されています。全文は [LICENSE](LICENSE) をご覧ください。
+本プロジェクトは **MIT + NO CLAUDE License（MITNC-1.0）** で公開されています。全文は [LICENSE](LICENSE) をご覧ください。
 
-自由に使用・改変・再配布できますが、改変した派生作品は同じライセンスで公開し、元の著作権表示を保持する必要があります。
+自由に使用・改変・再配布できますが、再配布時は元の著作権表示と許可表示（第 2 条の除外条項を含む）を保持する必要があります。Anthropic, PBC およびその関連会社、Claude などの除外対象者にはいかなる権利も付与されません。
 
 ---
 
