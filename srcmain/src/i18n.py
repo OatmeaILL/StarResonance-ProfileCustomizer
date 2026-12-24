@@ -216,9 +216,15 @@ _TRANSLATIONS = {
         'msg_asset_index_high': '当前资源的编号较大（超过12），在游戏中排列位置较靠后。\n如果未在预期位置找到替换的资源，请向下滚动查找。',
         'msg_no_backup': '没有找到备份文件',
         'msg_restore_done': '已还原 {} 个备份文件。\n请重新启动游戏验证。',
-        'msg_confirm_exit': '退出程序将自动还原备份并清理缓存文件。\n是否继续？',
+        'msg_confirm_exit': '退出程序将自动还原本工具所做的文件修改（若还原失败会保留备份文件）。\n是否继续？',
         'msg_confirm_exit_title': '确认退出',
         'msg_exit_while_applying': '正在应用修改到游戏文件，请等待完成后再退出',
+        'msg_busy_applying': '当前有任务正在进行（搜索或写入数据包），请等待完成或停止后再执行此操作',
+        'msg_restore_skipped_confirm': '以下 {0} 个备份对应的目标文件已被外部修改（可能游戏已更新），为避免覆盖新版本文件已跳过自动还原：\n{1}\n\n是否仍要用旧备份强制覆盖还原？（游戏若刚更新，选“否”更安全）',
+        'msg_restore_partial_fail': '已还原 {0} 个文件，但仍有 {1} 个未成功还原，对应备份已保留在用户数据目录的 bak 文件夹中：\n{2}',
+        'msg_exit_unrestored': '有 {0} 个备份未能自动还原，备份已保留在：\n{1}\n\n游戏下次启动前建议手动处理，或在工具中点击「还原」。',
+        'msg_same_target_assign': '名片与头像不能指向同一个资源，请选择其他资源',
+        'msg_cross_client_pkg': '上次记录的包路径不属于当前选择的游戏目录，请重新扫描并查找资源',
         'msg_not_admin': '程序未使用管理员权限运行，可能会导致部分功能异常。若出现功能异常，请尝试以管理员权限运行。',
         'msg_image_load_failed': '无法加载图片:\n{}\n\n错误: {}',
         'msg_image_invalid': '无法加载图片:\n{}\n\n图片数据无效',
@@ -229,7 +235,7 @@ _TRANSLATIONS = {
         # 文件对话框
         'file_select_card': '选择名片图片',
         'file_select_avatar': '选择头像图片',
-        'file_filter_image': '图片 (*.png *.jpg *.jpeg *.bmp);;All (*)',
+        'file_filter_image': '图片 (*.png *.jpg *.jpeg *.bmp *.webp *.gif);;All (*)',
 
         # 预览窗口
         'preview_title': '预览',
@@ -237,8 +243,8 @@ _TRANSLATIONS = {
         'easter_egg_hint': '你还没有选择图片呢！无法放大预览哦~',
 
         # 日志文本
-        'log_card_saved': '[名片] 已保存裁剪结果到 cache/card_custom.png',
-        'log_avatar_saved': '[头像] 已保存裁剪结果到 cache/avatar_custom.png',
+        'log_card_saved': '[名片] 裁剪结果已保存到系统临时缓存',
+        'log_avatar_saved': '[头像] 裁剪结果已保存到系统临时缓存',
 
         # 信息对话框标题
         'dialog_tutorial_title': '使用教程',
@@ -246,13 +252,19 @@ _TRANSLATIONS = {
         'dialog_about_title': '关于',
         'dialog_settings_title': '设置',
 
+
+
         # 设置窗口
         'settings_language': '界面语言',
         'settings_debug': '调试模式 (Debug)',
-        'settings_debug_hint': '开启后将在 logs/ 目录生成调试日志',
+        'settings_debug_hint': '开启后将在用户数据目录的 logs 文件夹生成调试日志',
         'settings_confirm_exit': '退出时显示确认对话框',
         'settings_confirm_exit_hint': '退出程序时弹出还原窗口',
         'settings_other': '其他设置',
+        'settings_data_dir': '数据目录',
+        'settings_open_data_dir': '打开数据文件夹',
+        'msg_data_dir_open_fail': '无法打开数据文件夹，请手动前往：\n{}',
+        'msg_data_migrated': '已从旧版本目录迁移配置与备份：{}',
         'settings_saved': '设置已保存',
         'settings_about': '关于本工具',
         'settings_about_btn': '打开关于',
@@ -421,9 +433,15 @@ _TRANSLATIONS = {
         'msg_asset_index_high': 'The current resource has a high index (over 12) and will appear in a later position in the game.\nIf you can\'t find the replacement at the expected location, scroll down to look for it.',
         'msg_no_backup': 'No backup files found',
         'msg_restore_done': 'Restored {} backup files.\nPlease restart the game to verify.',
-        'msg_confirm_exit': 'Exiting will automatically restore backups and clear cache.\nContinue?',
+        'msg_confirm_exit': 'Exiting will restore backups modified by this tool (backups are kept if restoration fails).\nContinue?',
         'msg_confirm_exit_title': 'Confirm Exit',
         'msg_exit_while_applying': 'Changes are being applied to game files. Please wait until it finishes before exiting.',
+        'msg_busy_applying': 'A task is still running (searching or writing packages). Please wait or stop it before doing this.',
+        'msg_restore_skipped_confirm': '{0} backup(s) were skipped because the target files changed externally (e.g. a game update):\n{1}\n\nForce-overwrite them with the old backups anyway? (Choosing "No" is safer right after a game update.)',
+        'msg_restore_partial_fail': 'Restored {0} file(s), but {1} could not be restored. Their backups were kept in the bak folder of the user data directory:\n{2}',
+        'msg_exit_unrestored': '{0} backup(s) could not be restored automatically. Backups were kept in:\n{1}\n\nHandle them before launching the game, or use the "Restore" button next time.',
+        'msg_same_target_assign': 'Card and avatar cannot target the exact same asset. Please pick a different one.',
+        'msg_cross_client_pkg': 'Cached package paths belong to a different game directory. Please scan and search again.',
         'msg_not_admin': 'The program is not running with administrator privileges, which may cause some features to malfunction. If you encounter issues, try running as administrator.',
         'msg_image_load_failed': 'Cannot load image:\n{}\n\nError: {}',
         'msg_image_invalid': 'Cannot load image:\n{}\n\nInvalid image data',
@@ -434,7 +452,7 @@ _TRANSLATIONS = {
         # File dialogs
         'file_select_card': 'Select Card Image',
         'file_select_avatar': 'Select Avatar Image',
-        'file_filter_image': 'Images (*.png *.jpg *.jpeg *.bmp);;All (*)',
+        'file_filter_image': 'Images (*.png *.jpg *.jpeg *.bmp *.webp *.gif);;All (*)',
 
         # Preview
         'preview_title': 'Preview',
@@ -442,8 +460,8 @@ _TRANSLATIONS = {
         'easter_egg_hint': "You haven't selected an image yet! Nothing to preview~",
 
         # Log
-        'log_card_saved': '[Card] Crop saved to cache/card_custom.png',
-        'log_avatar_saved': '[Avatar] Crop saved to cache/avatar_custom.png',
+        'log_card_saved': '[Card] Crop saved to the system temp cache',
+        'log_avatar_saved': '[Avatar] Crop saved to the system temp cache',
 
         # Info dialog titles
         'dialog_tutorial_title': 'Tutorial',
@@ -451,13 +469,21 @@ _TRANSLATIONS = {
         'dialog_about_title': 'About',
         'dialog_settings_title': 'Settings',
 
+        # Update dialog
+
+        # Announcement bar
+
         # Settings
         'settings_language': 'Interface Language',
         'settings_debug': 'Debug Mode',
-        'settings_debug_hint': 'Enable to generate debug logs in logs/ directory',
+        'settings_debug_hint': 'Enable to generate debug logs in the logs folder of the user data directory',
         'settings_confirm_exit': 'Show confirmation dialog on exit',
         'settings_confirm_exit_hint': 'A confirmation dialog pops up when exiting the program',
         'settings_other': 'Other Settings',
+        'settings_data_dir': 'Data Folder',
+        'settings_open_data_dir': 'Open Data Folder',
+        'msg_data_dir_open_fail': 'Cannot open the data folder. Please navigate to it manually:\n{}',
+        'msg_data_migrated': 'Migrated from the old program folder: {}',
         'settings_saved': 'Settings saved',
         'settings_about': 'About This Tool',
         'settings_about_btn': 'Open About',
@@ -626,9 +652,15 @@ _TRANSLATIONS = {
         'msg_asset_index_high': '現在のリソースは番号が大きく（12超）、ゲーム内の表示位置が後方になります。\n予期した場所に置き換えが見つからない場合は、下にスクロールして探してください。',
         'msg_no_backup': 'バックアップファイルが見つかりません',
         'msg_restore_done': '{}個のバックアップファイルを復元しました。\nゲームを再起動して確認してください。',
-        'msg_confirm_exit': '終了するとバックアップを自動復元しキャッシュをクリアします。\n続行しますか？',
+        'msg_confirm_exit': '終了すると本ツールによる変更をバックアップから復元します（失敗時はバックアップを保持します）。\n続行しますか？',
         'msg_confirm_exit_title': '終了確認',
         'msg_exit_while_applying': 'ゲームファイルに変更を適用中です。完了してから終了してください。',
+        'msg_busy_applying': '別の処理（検索またはパック書込み）を実行中です。完了または停止してから操作してください。',
+        'msg_restore_skipped_confirm': '{0} 件のバックアップは対象ファイルが外部で変更されているためスキップされました（ゲーム更新など）：\n{1}\n\n古いバックアップで強制的に上書き復元しますか？（ゲーム更新直後は「いいえ」が安全です）',
+        'msg_restore_partial_fail': '{0} 件を復元しましたが、{1} 件の復元に失敗しました。バックアップはユーザーデータディレクトリの bak フォルダに保持されています：\n{2}',
+        'msg_exit_unrestored': '{0} 件のバックアップを自動復元できませんでした。バックアップは以下に保持されています：\n{1}\n\nゲーム起動前に手動で確認するか、次回ツールの「復元」ボタンをご使用ください。',
+        'msg_same_target_assign': '名刺とアバターに同じリソースは指定できません。別のリソースを選択してください。',
+        'msg_cross_client_pkg': '前回のパッケージパスは現在選択されたゲームフォルダのものではありません。再スキャンして検索してください。',
         'msg_not_admin': 'プログラムが管理者権限で実行されていないため、一部の機能が正常に動作しない可能性があります。問題が発生した場合は、管理者としての実行をお試しください。',
         'msg_image_load_failed': '画像を読み込めません:\n{}\n\nエラー: {}',
         'msg_image_invalid': '画像を読み込めません:\n{}\n\n無効な画像データ',
@@ -639,7 +671,7 @@ _TRANSLATIONS = {
         # ファイルダイアログ
         'file_select_card': '名刺画像を選択',
         'file_select_avatar': 'アバター画像を選択',
-        'file_filter_image': '画像 (*.png *.jpg *.jpeg *.bmp);;All (*)',
+        'file_filter_image': '画像 (*.png *.jpg *.jpeg *.bmp *.webp *.gif);;All (*)',
 
         # プレビュー
         'preview_title': 'プレビュー',
@@ -647,25 +679,33 @@ _TRANSLATIONS = {
         'easter_egg_hint': 'まだ画像が選択されていません！拡大プレビューできませんよ～',
 
         # ログ
-        'log_card_saved': '[名刺] 切り抜きを cache/card_custom.png に保存',
-        'log_avatar_saved': '[アバター] 切り抜きを cache/avatar_custom.png に保存',
+        'log_card_saved': '[名刺] 切り抜きをシステム一時キャッシュに保存',
+        'log_avatar_saved': '[アバター] 切り抜きをシステム一時キャッシュに保存',
 
         # 情報ダイアログタイトル
         'dialog_tutorial_title': 'チュートリアル',
         'dialog_faq_title': 'FAQ',
-        'dialog_about_title': 'について',
+        'dialog_about_title': 'このツールについて',
         'dialog_settings_title': '設定',
+
+        # 更新ダイアログ
+
+        # お知らせバー
 
         # 設定
         'settings_language': 'インターフェース言語',
         'settings_debug': 'デバッグモード',
-        'settings_debug_hint': '有効にすると logs/ ディレクトリにデバッグログを生成',
+        'settings_debug_hint': '有効にするとユーザーデータディレクトリの logs フォルダにデバッグログを生成',
         'settings_confirm_exit': '終了時に確認ダイアログを表示',
         'settings_confirm_exit_hint': 'プログラム終了時に確認ダイアログが表示されます',
         'settings_other': 'その他の設定',
+        'settings_data_dir': 'データフォルダ',
+        'settings_open_data_dir': 'データフォルダを開く',
+        'msg_data_dir_open_fail': 'データフォルダを開けませんでした。手動で移動してください：\n{}',
+        'msg_data_migrated': '旧バージョンのフォルダから移行しました：{}',
         'settings_saved': '設定を保存しました',
         'settings_about': 'このツールについて',
-        'settings_about_btn': 'について開く',
+        'settings_about_btn': 'このツールについて',
         'settings_restart_hint': '言語変更は再起動後に完全反映されます',
         'settings_btn_save': '保存',
         'settings_btn_close': '閉じる',
@@ -712,6 +752,7 @@ _AVATAR_STEP_ACTIONS = [
 
 
 def _build_steps(texts, actions):
+    assert len(texts) == len(actions), f"steps/actions length mismatch: {len(texts)} vs {len(actions)}"
     result = []
     for text_info, action in zip(texts, actions):
         step = {
@@ -741,7 +782,7 @@ _CARD_STEPS_TEXTS = {
     ],
     'ja': [
         {'text': '1. ギルドに入り、撮影スポットに立つ。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
-        {'text': '2. 「プロフィールカード撮影」を選択し、Fキーで进入。「座る」ポーズを選択して一時停止。カスタマイズしたい背景画像を選択。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
+        {'text': '2. 「プロフィールカード撮影」を選択し、Fキーで入力。「座る」ポーズを選択して一時停止。カスタマイズしたい背景画像を選択。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '3. ウィンドウが細長くなったら、ゲームに戻り、オレンジ色の撮影フレームを一番上までドラッグ。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '4. 解像度が変更されたら、<span style="color:red;">オレンジ色の撮影フレームを上下にドラッグしてください。そうしないとカードが正しく表示されません。</span>その後Vキーで撮影。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '5. 名刺の変更が完了しました。アップロードを確認してください。', 'hint': '「次へ」をクリックして完了。', 'hint_color': 'green'},
@@ -763,7 +804,7 @@ _AVATAR_STEPS_TEXTS = {
     ],
     'ja': [
         {'text': '1. ギルドに入り、撮影スポットに立つ。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
-        {'text': '2. 「アバター撮影」を選択し、Fキーで进入。「座る」ポーズを選択して一時停止。カスタマイズしたい背景画像を選択。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
+        {'text': '2. 「アバター撮影」を選択し、Fキーで入力。「座る」ポーズを選択して一時停止。カスタマイズしたい背景画像を選択。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '3. オレンジ色の撮影フレームを適切な位置にドラッグし、Vキーで撮影。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '4. アバターの変更が完了しました。アップロードを確認してください。', 'hint': '「次へ」をクリックして完了。', 'hint_color': 'green'},
     ],
@@ -788,14 +829,14 @@ _AVATAR_STEPS = {
 _EULA_TEMPLATES = {
     'zh': (
         "<h3>用户协议</h3><hr>"
-        "<p>本工具完全免费且源码公开（MITNC-1.0），原理为修改本地游戏文件，"
+        "<p>本工具仅供交流与学习使用，原理为修改本地游戏文件，"
         "可能导致游戏损坏、数据异常，并存在封号风险。<br>"
         "请自行决定是否使用，作者不对任何后果负责。</p>"
         "<p style='color:red;'><b>程序版本为v{version} 可能存在漏洞，若发现漏洞可以拷打麦片。</b></p>"
     ),
     'en': (
         "<h3>User Agreement</h3><hr>"
-        "<p>This tool is completely free and source-available (MITNC-1.0). "
+        "<p>This tool is for learning and communication purposes only. "
         "It modifies local game files, which may cause game corruption, "
         "data anomalies, and account suspension risk.<br>"
         "Use at your own risk. The author assumes no responsibility.</p>"
@@ -803,7 +844,7 @@ _EULA_TEMPLATES = {
     ),
     'ja': (
         "<h3>利用規約</h3><hr>"
-        "<p>このツールは完全無料・ソース公開（MITNC-1.0）です。ローカルゲームファイルを変更するため、"
+        "<p>このツールは学習・交流目的のみです。ローカルゲームファイルを変更するため、"
         "ゲームの破損、データ異常、アカウント停止のリスクがあります。<br>"
         "自己責任でご使用ください。作者は一切の責任を負いません。</p>"
         "<p style='color:red;'><b>バージョン v{version} にはバグがある可能性があります。問題があれば報告してください。</b></p>"
@@ -828,8 +869,8 @@ _TUTORIAL_HTML = {
 <p style="color:red;"><b>注意！请务必先打开游戏进入协会，再进行下面的步骤，否则加载页面会卡死。</b></p>
 <p>切换到「编辑图片」选项卡：<br>
 1. 点击「选择名片图片」或「选择头像图片」，选择你想要的图片<br>
-2. 在左侧预览区拖动蓝色选框，调整裁剪范围<br>
-3. 拖动选框外的区域可以平移图片，选框保持不动<br>
+2. 在左侧预览区按住蓝色选框内部拖动，可移动选框位置；用滚轮或缩放滑块调整框内大小范围<br>
+3. 拖动选框外的区域可以平移图片，选框保持不动（选框会始终保持在图片范围内）<br>
 4. 可以调节亮度、对比度、饱和度、色温来微调效果<br>
 5. 每项调节旁的 +/- 按钮可微调<br>
 6. 点击「复位图片」可重置位置和缩放，「重置图片」可恢复调节参数<br>
@@ -871,8 +912,8 @@ Results are auto-assigned as card and avatar, shown in the table below.</p>
 <p style="color:red;"><b>Important! Launch the game and enter the guild BEFORE this step, or the loading screen will freeze.</b></p>
 <p>Switch to the "Edit Image" tab:<br>
 1. Click "Select Card Image" or "Select Avatar Image" to choose your image<br>
-2. Drag the blue selection box in the preview area to adjust the crop range<br>
-3. Drag outside the selection box to pan the image (box stays fixed)<br>
+2. Drag inside the blue selection box to move it; use the mouse wheel or zoom slider to adjust framing size<br>
+3. Drag outside the selection box to pan the image (box stays fixed and constrained to the image)<br>
 4. Adjust brightness, contrast, saturation, and color temperature<br>
 5. Use +/- buttons for fine adjustment<br>
 6. Click "Reset Position" to reset position/zoom, "Reset Image" to restore parameters<br>
@@ -1034,14 +1075,14 @@ _ABOUT_HTML = {
 <hr>
 <p style="font-size: 11px; color: #999;">
 <b>免责声明</b><br>
-本工具完全免费且源码公开（MITNC-1.0），请勿购买任何付费副本，<br>
+本工具仅供交流与学习使用，完全免费，禁止任何形式的倒卖，<br>
 原理为修改本地游戏文件，可能导致游戏损坏、数据异常，并存在封号风险。<br>
 请自行决定是否使用，作者不对任何后果负责。</p>
 """,
     'en': """
 <h2>About</h2>
 <hr>
-<p><b>Maimai BPSR Profile & Avatar Customizer</b></p>
+<p><b>Maimai BPSR Profile &amp; Avatar Customizer</b></p>
 <p>Author: OatmeaILL</p>
 <p>GitHub: <a href="https://github.com/OatmeaILL" style="color: #3498db;">https://github.com/OatmeaILL</a></p>
 <br>
@@ -1051,13 +1092,13 @@ Join the community for support and latest versions!</b></p>
 <hr>
 <p style="font-size: 11px; color: #999;">
 <b>Disclaimer</b><br>
-This tool is completely free and source-available (MITNC-1.0). Please do not pay for it.<br>
-It modifies local game files, which may cause<br>
+This tool is for learning and communication purposes only. It is completely free.<br>
+Reselling is strictly prohibited. It modifies local game files, which may cause<br>
 game corruption, data anomalies, and account suspension risk.<br>
 Use at your own risk. The author assumes no responsibility.</p>
 """,
     'ja': """
-<h2>について</h2>
+<h2>このツールについて</h2>
 <hr>
 <p><b>麦麦子 BPSR 名刺・アバター変更ツール</b></p>
 <p>作者：OatmeaILL</p>
@@ -1069,7 +1110,7 @@ Use at your own risk. The author assumes no responsibility.</p>
 <hr>
 <p style="font-size: 11px; color: #999;">
 <b>免責事項</b><br>
-このツールは完全無料・ソース公開（MITNC-1.0）です。有料の副本を購入しないでください。<br>
+このツールは学習・交流目的のみです。完全無料で、転売は固く禁止します。<br>
 ローカルゲームファイルを変更するため、ゲームの破損、データ異常、<br>
 アカウント停止のリスクがあります。<br>
 自己責任でご使用ください。作者は一切の責任を負いません。</p>

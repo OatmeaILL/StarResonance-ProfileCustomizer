@@ -37,7 +37,7 @@ Profile & Avatar Customization Tool for Blue Protocol: Star Resonance (BPSR)
 ### 准备工作
 
 1. 从 [Releases](https://github.com/OatmeaILL/StarResonance-ProfileCustomizer/releases) 下载最新版本的可执行文件（.exe）
-2. 双击运行 `麦麦子名片头像修改工具 1.0.7.exe`
+2. 双击运行 `麦麦子名片头像修改工具 1.1.0.exe`
 3. 首次启动需阅读并同意**用户协议**
 4. 同意后会弹出**使用教程**对话框，你可以随时点击主窗口的「教程」按钮再次查看
 
@@ -72,7 +72,7 @@ Profile & Avatar Customization Tool for Blue Protocol: Star Resonance (BPSR)
 2. 点击 **「选择名片图片」** 或 **「选择头像图片」** 按钮，选择你想要的图片文件（支持 PNG、JPG、BMP 等格式）
 3. 在左侧预览区，你会看到加载的图片和一个**蓝色选框**
 4. 编辑图片：
-   - **调整裁剪范围**：拖动蓝色选框的四个角或边，调整裁剪区域
+   - **调整裁剪范围**：在蓝色选框内部按住拖动可移动选框位置，配合滚轮或缩放滑块调整取景范围（选框尺寸按目标比例固定）
    - **平移图片**：拖动选框**外部**的区域，可以平移图片，选框保持不动
    - **缩放**：使用滑块或鼠标滚轮，支持 1%~300% 缩放
    - **亮度**：拖动滑块调节（-100 ~ +100），点击 `[R]` 重置，点击 `[-]`/`[+]` 微调
@@ -132,6 +132,7 @@ Profile & Avatar Customization Tool for Blue Protocol: Star Resonance (BPSR)
 - 任何步骤出现异常，程序会自动从备份还原已修改的文件
 - 你也可以随时点击主窗口的 **「还原」** 按钮手动恢复原始文件
 - **退出程序时也会自动还原备份**
+- 用户数据（配置、备份、日志）保存在 `%LOCALAPPDATA%\SRProfileCustomizer`，裁剪缓存存放在 `%TEMP%\SRProfileCustomizer`
 
 ---
 
@@ -175,7 +176,7 @@ A. 1.0.4 版本已修复此问题（改为异步子线程执行 + 主线程轮�
 1. 点击主窗口顶栏的「设置」按钮
 2. 在设置窗口中勾选「调试模式 (Debug)」
 3. 点击「保存并重启」，程序将重新启动
-4. 日志文件将自动生成在 `logs/` 目录下
+4. 日志文件将自动生成在 `%LOCALAPPDATA%\SRProfileCustomizer\logs` 目录下
 5. 排查完毕后建议回到设置窗口取消勾选
 
 ---
@@ -187,7 +188,7 @@ A. 1.0.4 版本已修复此问题（改为异步子线程执行 + 主线程轮�
 1. 开启 Debug 模式（见上方说明）
 2. 复现问题
 3. 在 [Issues](https://github.com/OatmeaILL/StarResonance-ProfileCustomizer/issues) 页面提交
-4. 附上 `logs/` 目录下时间最近的日志文件，以便快速定位问题
+4. 附上 `%LOCALAPPDATA%\SRProfileCustomizer\logs` 下时间最近的日志文件，以便快速定位问题
 
 ---
 
@@ -216,6 +217,18 @@ pyinstaller build_spec.spec       # 产物在 srcmain/dist/ 下
 ---
 
 ## 更新日志
+
+### 1.1.0
+
+**客户端**
+- 配置、备份与日志迁移到用户目录 `%LOCALAPPDATA%\SRProfileCustomizer`，裁剪缓存放系统临时目录；旧版本数据会在首次启动时自动迁移，设置窗口中可一键打开该目录
+- 重写数据包写入流程：保留原始压缩方式、原子替换并同步外部索引，写包后游戏内名片与头像的生效更可靠，同时避免数据包异常膨胀
+- 大幅提升大尺寸图片（相机原图）的裁剪与调色响应速度
+- 修复缩放窗口后裁剪选框位置漂移，以及重置调整后缩放状态不一致
+- 修复搜索中途停止后不自动分配与跳转的问题
+- 修复公告栏长时间运行后滚动卡顿
+- 修复调整游戏窗口时偶发长时间无响应
+- 其它稳定性优化
 
 ### 1.0.7
 
@@ -285,7 +298,7 @@ It replaces local game files to set your own images as in-game profile cards or 
 ### Preparation
 
 1. Download the latest executable (.exe) from [Releases](https://github.com/OatmeaILL/StarResonance-ProfileCustomizer/releases)
-2. Double-click to run `麦麦子名片头像修改工具 1.0.7.exe`
+2. Double-click to run `麦麦子名片头像修改工具 1.1.0.exe`
 3. On first launch, read and accept the **User Agreement**
 4. A **Tutorial** dialog will appear automatically. You can also click the "Tutorial" button on the main window to view it again
 
@@ -320,7 +333,7 @@ It replaces local game files to set your own images as in-game profile cards or 
 2. Click **"Select Card Image"** or **"Select Avatar Image"** to choose your image file (supports PNG, JPG, BMP, etc.)
 3. In the left preview area, you'll see the loaded image with a **blue selection box**
 4. Edit the image:
-   - **Adjust crop area**: Drag the corners or edges of the blue selection box
+   - **Adjust crop area**: Drag inside the blue selection box to move it, and use the mouse wheel or zoom slider to adjust framing (the box keeps the target aspect ratio)
    - **Pan image**: Drag the area **outside** the selection box to move the image (the selection box stays fixed)
    - **Zoom**: Use the slider or mouse wheel (1%~300%)
    - **Brightness**: Drag the slider (-100 ~ +100), click `[R]` to reset, click `[-]`/`[+]` for fine adjustment
@@ -380,6 +393,7 @@ It replaces local game files to set your own images as in-game profile cards or 
 - If any step fails, the program will automatically restore modified files from backup
 - You can also click the **"Restore"** button on the main window at any time
 - **Backups are automatically restored when the program exits**
+- User data (config, backups, logs) is stored in `%LOCALAPPDATA%\SRProfileCustomizer`; the crop cache lives in `%TEMP%\SRProfileCustomizer`
 
 ---
 
@@ -423,7 +437,7 @@ To troubleshoot issues, enable debug logging:
 1. Click the "Settings" button in the main window top bar
 2. Check "Debug Mode" in the Settings window
 3. Click "Save & Restart" to restart the program
-4. Log files will be generated in the `logs/` directory
+4. Log files will be generated in `%LOCALAPPDATA%\SRProfileCustomizer\logs`
 5. After troubleshooting, uncheck it in the Settings window
 
 ---
@@ -433,7 +447,7 @@ To troubleshoot issues, enable debug logging:
 1. Enable Debug mode (see above)
 2. Reproduce the problem
 3. Submit on the [Issues](https://github.com/OatmeaILL/StarResonance-ProfileCustomizer/issues) page
-4. Attach the most recent log file from the `logs/` directory
+4. Attach the most recent log file from `%LOCALAPPDATA%\SRProfileCustomizer\logs`
 
 ---
 
@@ -462,6 +476,18 @@ pyinstaller build_spec.spec       # output in srcmain/dist/
 ---
 
 ## Changelog
+
+### 1.1.0
+
+**Client**
+- Configuration, backups and logs moved to `%LOCALAPPDATA%\SRProfileCustomizer`; the crop cache now lives in the system temp folder. Data from older versions is migrated automatically on first launch, and the settings window can open that folder directly
+- Rewritten package writing: keeps the original compression, replaces files atomically and syncs the external index, so profile card and avatar changes take effect more reliably without inflating package size
+- Much faster cropping and color adjustment for large images (camera originals)
+- Fixed crop selection drifting after resizing the window, and inconsistent zoom state after resetting adjustments
+- Fixed search results not being applied automatically after stopping a search midway
+- Fixed announcement bar scrolling stuttering after long uptime
+- Fixed occasional long freezes when resizing the game window
+- Other stability improvements
 
 ### 1.0.7
 
@@ -531,7 +557,7 @@ You are free to use, modify and redistribute this program; redistributions must 
 ### 準備
 
 1. [Releases](https://github.com/OatmeaILL/StarResonance-ProfileCustomizer/releases) から最新バージョンの実行ファイル（.exe）をダウンロード
-2. ダブルクリックで `麦麦子名片头像修改工具 1.0.7.exe` を実行
+2. ダブルクリックで `麦麦子名片头像修改工具 1.1.0.exe` を実行
 3. 初回起動時に**利用規約**を読み、同意してください
 4. 同意後、**チュートリアル**ダイアログが自動表示されます。メインウィンドウの「チュートリアル」ボタンからも再表示可能
 
@@ -566,7 +592,7 @@ You are free to use, modify and redistribute this program; redistributions must 
 2. **「カード画像を選択」** または **「アバター画像を選択」** をクリックし、画像ファイルを選択（PNG、JPG、BMP などに対応）
 3. 左側のプレビューエリアに、読み込まれた画像と**青色の選択枠**が表示されます
 4. 画像を編集：
-   - **切り抜き範囲の調整**：青色の選択枠の四隅や辺をドラッグ
+   - **切り抜き範囲の調整**：青色の選択枠の内側をドラッグして位置を移動し、マウスホイールやズームスライダーで範囲を調整（枠はアスペクト比を維持）
    - **画像の移動**：選択枠の**外側**をドラッグして画像を移動（選択枠は固定）
    - **ズーム**：スライダーまたはマウスホイール（1%~300%）
    - **明るさ**：スライダーをドラッグ（-100 ~ +100）、`[R]` でリセット、`[-]`/`[+]` で微調整
@@ -626,6 +652,7 @@ You are free to use, modify and redistribute this program; redistributions must 
 - エラーが発生した場合、自動的にバックアップからファイルを復元
 - メインウィンドウの **「復元」** ボタンからいつでも手動復元可能
 - **プログラム終了時にも自動的にバックアップを復元**
+- ユーザーデータ（設定・バックアップ・ログ）は `%LOCALAPPDATA%\SRProfileCustomizer`、切り抜きキャッシュは `%TEMP%\SRProfileCustomizer` に保存されます
 
 ---
 
@@ -669,7 +696,7 @@ A. バージョン 1.0.4 でこの問題を修正しました（非同期サブ�
 1. メインウィンドウ上部の「設定」ボタンをクリック
 2. 設定ウィンドウで「デバッグモード」をチェック
 3. 「保存して再起動」をクリックしてプログラムを再起動
-4. ログファイルが `logs/` ディレクトリに生成されます
+4. ログファイルは `%LOCALAPPDATA%\SRProfileCustomizer\logs` に生成されます
 5. 調査後は設定ウィンドウでチェックを外してください
 
 ---
@@ -679,7 +706,7 @@ A. バージョン 1.0.4 でこの問題を修正しました（非同期サブ�
 1. デバッグモードを有効にする（上記参照）
 2. 問題を再現する
 3. [Issues](https://github.com/OatmeaILL/StarResonance-ProfileCustomizer/issues) ページで送信
-4. `logs/` ディレクトリの最新ログファイルを添付
+4. `%LOCALAPPDATA%\SRProfileCustomizer\logs` の最新ログファイルを添付
 
 ---
 
@@ -708,6 +735,18 @@ pyinstaller build_spec.spec       # 出力先は srcmain/dist/
 ---
 
 ## 更新履歴
+
+### 1.1.0
+
+**クライアント**
+- 設定・バックアップ・ログをユーザーディレクトリ `%LOCALAPPDATA%\SRProfileCustomizer` に移動し、切り抜きキャッシュはシステムの一時フォルダに保存するようにしました。旧バージョンのデータは初回起動時に自動移行され、設定ウィンドウからそのフォルダを直接開けます
+- データパッケージ書き込み処理を刷新：元の圧縮方式を維持し、アトミック置換と外部インデックス同期を行うことで、プロフィールカードとアバターの反映がより確実になり、パッケージサイズの肥大化も防ぎます
+- 大きな画像（カメラの原画）の切り抜きと色調整の応答速度を大幅に改善
+- 修正：ウィンドウサイズ変更後に切り抜き範囲がずれる問題、および調整リセット後にズーム状態が一致しない問題
+- 修正：検索を途中で停止した際に結果が自動的に適用されない問題
+- 修正：長時間起動後にアナウンスバーのスクロールがカクつく問題
+- 修正：ゲームウィンドウのリサイズ時にまれに長時間応答しなくなる問題
+- その他の安定性向上
 
 ### 1.0.7
 

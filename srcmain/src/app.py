@@ -18,7 +18,9 @@ from .i18n import (
     t, set_language, get_language, load_language_from_config,
     SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE, get_eula_html,
 )
-from .paths import resource_path, app_dir
+from .paths import (
+    resource_path, user_data_dir, program_dir, cache_dir, migrate_legacy_data,
+)
 from .debug import _init_debug, _close_debug, debug_log, is_debug_enabled
 from .win32_tools import HAS_WIN32, user32
 from .info_dialogs import show_tutorial_dialog
@@ -68,7 +70,7 @@ def _show_language_select_dialog(app):
 
 def _show_eula_dialog(app):
     """首次启动显示 EULA，返回是否同意"""
-    eula_path = os.path.join(app_dir(), '.eula_accepted')
+    eula_path = os.path.join(user_data_dir(), '.eula_accepted')
     is_first_launch = not os.path.exists(eula_path)
     if not is_first_launch:
         return True, False
@@ -86,7 +88,14 @@ def _show_eula_dialog(app):
         lbl_img.setAlignment(Qt.AlignCenter)
         dlg_layout.addWidget(lbl_img)
 
-    dlg_layout.addWidget(QLabel(get_eula_html(APP_VERSION)))
+    from PyQt5.QtWidgets import QTextBrowser
+    eula_text = QTextBrowser()
+    eula_text.setHtml(get_eula_html(APP_VERSION))
+    eula_text.setOpenExternalLinks(False)
+    eula_text.setMinimumHeight(280)
+    dlg_layout.addWidget(eula_text, 1)
+    dlg.setMinimumSize(480, 420)
+    dlg.resize(560, 480)
 
     btn_layout = QHBoxLayout()
     btn_yes = QPushButton(t('eula_agree'))
@@ -121,21 +130,38 @@ def _show_eula_dialog(app):
 
 
 def _save_language(lang):
-    """保存语言选择到 config.json"""
-    config_path = os.path.join(app_dir(), 'config.json')
+    """保存语言选择到 config.json（原子写入；已有配置不可读时不覆盖，避免抹掉其他设置）"""
+    from .main_window import _write_json_atomic
+    config_path = os.path.join(user_data_dir(), 'config.json')
     config = {}
+    if os.path.exists(config_path):
+        try:
+            with open(config_path, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+            if not isinstance(config, dict):
+                config = {}
+        except Exception as e:
+            debug_log(f"读取配置用于语言保存失败，跳过写入以保护原文件: {e}")
+            return
+    config['language'] = lang
+    try:
+        _write_json_atomic(config_path, config)
+    except Exception as e:
+        debug_log(f"保存语言设置失败: {e}")
+
+
+def _detect_startup_state(config_path, eula_path):
+    """返回 (是否有合法语言配置, 是否已同意 EULA)"""
+    has_lang = False
     try:
         if os.path.exists(config_path):
             with open(config_path, 'r', encoding='utf-8') as f:
-                config = json.load(f)
+                cfg = json.load(f)
+            if cfg.get('language', '') in SUPPORTED_LANGUAGES:
+                has_lang = True
     except Exception as e:
-        debug_log(f"读取配置用于语言保存失败: {e}")
-    config['language'] = lang
-    try:
-        with open(config_path, 'w', encoding='utf-8') as f:
-            json.dump(config, f, indent=2, ensure_ascii=False)
-    except Exception as e:
-        debug_log(f"保存语言设置失败: {e}")
+        debug_log(f"读取语言配置失败: {e}")
+    return has_lang, os.path.exists(eula_path)
 
 
 def _is_running_as_admin():
@@ -157,14 +183,31 @@ def _warn_if_not_admin(window):
     QMessageBox.information(window, t('tip'), t('msg_not_admin'))
 
 
+def _setup_image_safety():
+    """显式设置 Pillow 解压炸弹阈值，并将炸弹警告转为异常（防止超大图片撑爆内存）"""
+    import warnings
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = 89478485
+    warnings.filterwarnings('error', category=Image.DecompressionBombWarning)
+
+
 def run():
     """应用主入口"""
+    # 老版本把数据写在程序目录，升级后先迁移到用户目录（仅目标缺失时执行）
+    migration = migrate_legacy_data()
+    _setup_image_safety()
     _init_debug()
     debug_log(f"程序启动 version={APP_VERSION}")
-    debug_log(f"app_dir={app_dir()} frozen={getattr(sys, 'frozen', False)}")
+    debug_log(f"program_dir={program_dir()} frozen={getattr(sys, 'frozen', False)}")
+    debug_log(f"data_dir={user_data_dir()}")
+    debug_log(f"cache_dir={cache_dir()}")
+    if migration['migrated']:
+        debug_log(f"已从程序目录迁移用户数据: {', '.join(migration['migrated'])}")
+    if migration['failed']:
+        debug_log(f"用户数据迁移未完成（下次启动重试）: {', '.join(migration['failed'])}")
     debug_log(f"HAS_WIN32={HAS_WIN32}")
 
-    config_path = os.path.join(app_dir(), 'config.json')
+    config_path = os.path.join(user_data_dir(), 'config.json')
     load_language_from_config(config_path)
     debug_log(f"加载语言配置: language={get_language()}")
 
@@ -183,8 +226,9 @@ def run():
             except Exception as e:
                 debug_log(f"SetProcessDPIAware 也失败: {e}")
         try:
+            # 不带版本号，避免每次升级后任务栏固定图标与窗口被当成不同应用
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-                f'StarImage.MaiMai.ProfileCustomizer.{APP_VERSION}'
+                'StarImage.MaiMai.ProfileCustomizer'
             )
         except Exception as e:
             debug_log(f"设置AppUserModelID失败: {e}")
@@ -201,17 +245,8 @@ def run():
     # 规则：只有当 config.json 中存在合法 language 字段时才跳过
     # 另外检测 .eula_accepted 文件是否存在，用于区分全新用户与老版本升级用户
     # （老版本用户可能有 accept 文件但 config 中无 language 字段，仍需弹窗让其选择语言）
-    eula_path = os.path.join(app_dir(), '.eula_accepted')
-    has_eula_accepted = os.path.exists(eula_path)
-    has_valid_language = False
-    try:
-        if os.path.exists(config_path):
-            with open(config_path, 'r', encoding='utf-8') as f:
-                cfg = json.load(f)
-            if cfg.get('language', '') in SUPPORTED_LANGUAGES:
-                has_valid_language = True
-    except Exception as e:
-        debug_log(f"读取语言配置失败: {e}")
+    eula_path = os.path.join(user_data_dir(), '.eula_accepted')
+    has_valid_language, has_eula_accepted = _detect_startup_state(config_path, eula_path)
 
     need_language_select = not has_valid_language
     if need_language_select:
@@ -230,8 +265,13 @@ def run():
         sys.exit(0)
 
     window = MainWindow()
+    # 兜底：无论以何种方式退出 Qt 事件循环，都确保已还原的备份只清理一次且无遗漏
+    app.aboutToQuit.connect(window._on_about_to_quit)
     window.show()
     debug_log("主窗口已创建并显示")
+
+    if migration['migrated']:
+        window.show_migration_notice(migration['migrated'])
 
     if is_first_launch:
         show_tutorial_dialog(window)

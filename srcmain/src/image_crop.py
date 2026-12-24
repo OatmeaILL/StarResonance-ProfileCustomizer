@@ -2,7 +2,7 @@
 """图片裁剪编辑组件：选框拖拽、亮度/对比度/饱和度/色温调节、缩放平移"""
 
 from PyQt5.QtWidgets import QLabel, QWidget, QSizePolicy
-from PyQt5.QtCore import Qt, QRect, QPoint, pyqtSignal
+from PyQt5.QtCore import Qt, QRect, QPoint, QSize, pyqtSignal
 from PyQt5.QtGui import QFont, QColor, QPixmap, QImage, QPainter, QPen
 from PIL import Image, ImageEnhance
 
@@ -17,6 +17,20 @@ AVATAR_HEIGHT = 468
 # 缩略图尺寸范围
 THUMB_MIN_SIZE = 120
 THUMB_MAX_SIZE = 180
+
+# 预览/调色处理用的最大边长（仅用于屏幕预览；最终导出仍用全分辨率原图）
+# 1400px 在正常缩放与 468x774 目标尺寸下清晰度足够，同时把多项调色叠加的最坏耗时压到约 50~70ms
+PREVIEW_MAX_SIDE = 1400
+
+
+def _scaled_size(src_w, src_h, box_w, box_h):
+    """与 QPixmap.scaled(box, Qt.KeepAspectRatio) 等价的尺寸计算（纯算术，避免真的缩放整张图）"""
+    if src_w <= 0 or src_h <= 0 or box_w <= 0 or box_h <= 0:
+        return QSize(0, 0)
+    rw = max(1, box_h * src_w // src_h)
+    if rw <= box_w:
+        return QSize(max(1, rw), max(1, box_h))
+    return QSize(max(1, box_w), max(1, box_w * src_h // src_w))
 
 # 选框颜色
 SELECTION_COLOR = QColor(0, 180, 255)
@@ -59,19 +73,89 @@ class ImageCropWidget(QWidget):
         self._zoom_callback = None
         self._preview_callback = None
         self._dirty = True
+        self._pil_source = None
+        self._preview_pil_src = None
+        self._sel_initialized = False
+        self._processed_version = 0
+        self._display_pixmap = None
+        self._display_key = None
         self.setMinimumSize(400, 300)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMouseTracking(True)
 
     def set_image(self, pixmap):
+        """载入图片并完整复位缩放、偏移和四项调色参数（一次性重建，避免多次刷新）"""
         self._pixmap = pixmap
-        self._dirty = True
+        self._zoom = 1.0
         self._img_offset = QPoint(0, 0)
+        self._brightness = 0
+        self._contrast = 0
+        self._saturation = 0
+        self._temperature = 0
+        self._sel_initialized = False
+        self._dirty = True
+        # 全分辨率 PIL 原图按需在导出时构建，编辑期间只保留降采样预览源
+        self._pil_source = None
+        self._preview_pil_src = self._build_preview_source(pixmap)
         self._update_layout()
         self._rebuild_processed()
         self.update()
-        # 载入图片后立即刷新预览框，无需等待用户拖动
         self._emit_preview()
+        if self._zoom_callback:
+            self._zoom_callback(self._zoom)
+
+    @staticmethod
+    def _extract_pil_source(pixmap):
+        if pixmap is None or pixmap.isNull():
+            return None
+        img = pixmap.toImage().convertToFormat(QImage.Format_RGBA8888)
+        w, h = img.width(), img.height()
+        buf = img.bits()
+        buf.setsize(img.sizeInBytes())
+        return Image.frombytes("RGBA", (w, h), bytes(buf))
+
+    @staticmethod
+    def _build_preview_source(pixmap):
+        """构建降采样 RGBA 预览源（最大边不超过 PREVIEW_MAX_SIDE），显著降低调色/预览开销"""
+        if pixmap is None or pixmap.isNull():
+            return None
+        w, h = pixmap.width(), pixmap.height()
+        max_side = max(w, h)
+        if max_side > PREVIEW_MAX_SIDE:
+            scale = PREVIEW_MAX_SIDE / max_side
+            tw = max(1, int(round(w * scale)))
+            th = max(1, int(round(h * scale)))
+            scaled = pixmap.scaled(tw, th, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        else:
+            scaled = pixmap
+        img = scaled.toImage().convertToFormat(QImage.Format_RGBA8888)
+        sw, sh = img.width(), img.height()
+        buf = img.bits()
+        buf.setsize(img.sizeInBytes())
+        return Image.frombytes("RGBA", (sw, sh), bytes(buf))
+
+    def _get_full_pil_source(self):
+        """按需提取全分辨率 RGBA 原图（仅导出/确认裁剪时调用一次）"""
+        if self._pil_source is None:
+            self._pil_source = self._extract_pil_source(self._pixmap)
+        return self._pil_source
+
+    def _apply_adjustments(self, pil_img):
+        """对 RGBA PIL 图应用当前亮度/对比度/饱和度/色温（point 的 lambda 仅生成 256 项 LUT）"""
+        out = pil_img
+        if self._brightness != 0:
+            out = ImageEnhance.Brightness(out).enhance(1.0 + self._brightness / 100.0)
+        if self._contrast != 0:
+            out = ImageEnhance.Contrast(out).enhance(1.0 + self._contrast / 100.0)
+        if self._saturation != 0:
+            out = ImageEnhance.Color(out).enhance(1.0 + self._saturation / 100.0)
+        if self._temperature != 0:
+            r, g, b, a = out.split()
+            shift = self._temperature / 100.0 * 30
+            r = r.point(lambda x: min(255, max(0, int(x + shift))))
+            b = b.point(lambda x: min(255, max(0, int(x - shift))))
+            out = Image.merge("RGBA", (r, g, b, a))
+        return out
 
     def reset_position(self):
         self._zoom = 1.0
@@ -125,7 +209,7 @@ class ImageCropWidget(QWidget):
             sel_img_ry = (sel_cy - self._img_rect.y()) / self._img_rect.height()
         self._zoom = val
         if sel_img_rx is not None:
-            base_scaled = self._pixmap.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            base_scaled = self._base_scaled_size()
             zoom_w = int(base_scaled.width() * self._zoom)
             zoom_h = int(base_scaled.height() * self._zoom)
             default_x = (self.width() - zoom_w) // 2
@@ -134,22 +218,21 @@ class ImageCropWidget(QWidget):
             sel_cy = self._sel_rect.center().y()
             point_x = default_x + sel_img_rx * zoom_w
             point_y = default_y + sel_img_ry * zoom_h
-            self._img_offset.setX(int(sel_cx - point_x))
-            self._img_offset.setY(int(sel_cy - point_y))
+            self._img_offset.setX(int(round(sel_cx - point_x)))
+            self._img_offset.setY(int(round(sel_cy - point_y)))
         self._update_img_rect()
+        self._clamp_offset()
         self.update()
         self._emit_preview()
         if self._zoom_callback:
             self._zoom_callback(self._zoom)
 
     def wheelEvent(self, event):
+        # 以整数百分比为步进基准，避免浮点累加导致滑块/滚轮刻度回跳
+        cur_pct = int(round(self._zoom * 100))
         delta = event.angleDelta().y()
-        step = 0.01
-        if delta > 0:
-            new_zoom = min(self._zoom + step, 3.0)
-        else:
-            new_zoom = max(self._zoom - step, 0.01)
-        self.set_zoom(new_zoom)
+        new_pct = min(300, cur_pct + 1) if delta > 0 else max(1, cur_pct - 1)
+        self.set_zoom(new_pct / 100.0)
         event.accept()
 
     def _rebuild_processed(self):
@@ -158,33 +241,44 @@ class ImageCropWidget(QWidget):
         self._dirty = False
         if self._brightness == 0 and self._contrast == 0 and self._saturation == 0 and self._temperature == 0:
             self._processed_pixmap = QPixmap(self._pixmap)
-            return
-        debug_log(f"_rebuild_processed: brightness={self._brightness}, contrast={self._contrast}, saturation={self._saturation}, temperature={self._temperature}")
-        img = self._pixmap.toImage().convertToFormat(QImage.Format_RGBA8888)
-        w, h = img.width(), img.height()
-        buf = img.bits()
-        buf.setsize(img.sizeInBytes())
-        pil_img = Image.frombytes("RGBA", (w, h), bytes(buf))
-        if self._brightness != 0:
-            pil_img = ImageEnhance.Brightness(pil_img).enhance(1.0 + self._brightness / 100.0)
-        if self._contrast != 0:
-            pil_img = ImageEnhance.Contrast(pil_img).enhance(1.0 + self._contrast / 100.0)
-        if self._saturation != 0:
-            pil_img = ImageEnhance.Color(pil_img).enhance(1.0 + self._saturation / 100.0)
-        if self._temperature != 0:
-            r, g, b, a = pil_img.split()
-            shift = self._temperature / 100.0 * 30
-            r = r.point(lambda x: min(255, max(0, int(x + shift))))
-            b = b.point(lambda x: min(255, max(0, int(x - shift))))
-            pil_img = Image.merge("RGBA", (r, g, b, a))
-        data = pil_img.tobytes()
-        qimg = QImage(data, pil_img.width, pil_img.height, pil_img.width * 4, QImage.Format_RGBA8888)
-        self._processed_pixmap = QPixmap.fromImage(qimg)
+        else:
+            debug_log(f"_rebuild_processed: brightness={self._brightness}, contrast={self._contrast}, saturation={self._saturation}, temperature={self._temperature}")
+            # 调色在降采样预览源上进行（导出仍用全分辨率原图），避免 12MP 级全图逐项处理造成卡顿
+            pil_img = self._preview_pil_src
+            if pil_img is None:
+                pil_img = self._build_preview_source(self._pixmap)
+                self._preview_pil_src = pil_img
+            if pil_img is None:
+                return
+            pil_img = self._apply_adjustments(pil_img)
+            data = pil_img.tobytes()
+            qimg = QImage(data, pil_img.width, pil_img.height, pil_img.width * 4, QImage.Format_RGBA8888)
+            self._processed_pixmap = QPixmap.fromImage(qimg)
+        self._processed_version += 1
+        self._display_pixmap = None
+        self._display_key = None
+
+    def _base_scaled_size(self):
+        """图片按控件尺寸 KeepAspectRatio 适配后的显示尺寸（纯算术，不实际缩放像素）"""
+        if self._pixmap is None or self._pixmap.isNull():
+            return QSize(0, 0)
+        return _scaled_size(self._pixmap.width(), self._pixmap.height(), self.width(), self.height())
+
+    def _get_display_pixmap(self):
+        """缓存按 _img_rect 尺寸缩放好的显示用 pixmap，避免每帧重缩放整图"""
+        if self._processed_pixmap is None or self._processed_pixmap.isNull() or self._img_rect.isEmpty():
+            return None
+        key = (self._processed_version, self._img_rect.width(), self._img_rect.height())
+        if self._display_pixmap is None or self._display_key != key:
+            self._display_pixmap = self._processed_pixmap.scaled(
+                self._img_rect.size(), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+            self._display_key = key
+        return self._display_pixmap
 
     def _update_img_rect(self):
         if not self._pixmap:
             return
-        base_scaled = self._pixmap.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        base_scaled = self._base_scaled_size()
         zoom_w = int(base_scaled.width() * self._zoom)
         zoom_h = int(base_scaled.height() * self._zoom)
         x = (self.width() - zoom_w) // 2 + self._img_offset.x()
@@ -200,7 +294,7 @@ class ImageCropWidget(QWidget):
         scale_x = self.target_w / img_w if img_w > 0 else 1.0
         scale_y = self.target_h / img_h if img_h > 0 else 1.0
         scale = min(scale_x, scale_y, 1.0)
-        base_scaled = self._pixmap.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        base_scaled = self._base_scaled_size()
         sel_w = int(base_scaled.width() * scale)
         sel_h = int(sel_w / self.aspect_ratio)
         if sel_h > base_scaled.height():
@@ -209,10 +303,50 @@ class ImageCropWidget(QWidget):
         sx = (self.width() - sel_w) // 2
         sy = (self.height() - sel_h) // 2
         self._sel_rect = QRect(sx, sy, sel_w, sel_h)
+        self._sel_initialized = True
 
     def resizeEvent(self, event):
-        self._update_layout()
-        super().resizeEvent(event)
+        # 调整窗口大小时保持选框在图像上的相对位置不变，而不是把选框重置回正中
+        has_prev = (self._sel_initialized and self._pixmap is not None
+                    and self._img_rect.width() > 0 and self._img_rect.height() > 0
+                    and not self._sel_rect.isEmpty())
+        if has_prev:
+            iw, ih = self._img_rect.width(), self._img_rect.height()
+            u0 = (self._sel_rect.x() - self._img_rect.x()) / iw
+            v0 = (self._sel_rect.y() - self._img_rect.y()) / ih
+            rw = self._sel_rect.width() / iw
+            rh = self._sel_rect.height() / ih
+            super().resizeEvent(event)
+            self._update_img_rect()
+            nw, nh = self._img_rect.width(), self._img_rect.height()
+            new_w = max(1, int(round(nw * rw)))
+            new_h = max(1, int(round(nh * rh)))
+            new_x = int(round(self._img_rect.x() + u0 * nw))
+            new_y = int(round(self._img_rect.y() + v0 * nh))
+            self._sel_rect = QRect(new_x, new_y, new_w, new_h)
+            self._clamp_sel_rect_to_img()
+        else:
+            self._update_layout()
+            super().resizeEvent(event)
+
+    @staticmethod
+    def _clamp_range(value, lo, hi):
+        if lo > hi:
+            return (lo + hi) // 2
+        return max(lo, min(value, hi))
+
+    def _clamp_sel_rect_to_img(self):
+        if self._img_rect.isEmpty() or self._sel_rect.isEmpty():
+            return
+        x = self._clamp_range(
+            self._sel_rect.x(), self._img_rect.x(),
+            self._img_rect.right() - self._sel_rect.width() + 1
+        )
+        y = self._clamp_range(
+            self._sel_rect.y(), self._img_rect.y(),
+            self._img_rect.bottom() - self._sel_rect.height() + 1
+        )
+        self._sel_rect.moveTopLeft(QPoint(x, y))
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -228,11 +362,16 @@ class ImageCropWidget(QWidget):
     def mouseMoveEvent(self, event):
         if self._dragging:
             new_top_left = event.pos() - self._drag_start
-            new_top_left.setX(max(self._img_rect.x(), min(new_top_left.x(),
-                self._img_rect.right() - self._sel_rect.width())))
-            new_top_left.setY(max(self._img_rect.y(), min(new_top_left.y(),
-                self._img_rect.bottom() - self._sel_rect.height())))
+            new_top_left.setX(self._clamp_range(
+                new_top_left.x(), self._img_rect.x(),
+                self._img_rect.right() - self._sel_rect.width() + 1
+            ))
+            new_top_left.setY(self._clamp_range(
+                new_top_left.y(), self._img_rect.y(),
+                self._img_rect.bottom() - self._sel_rect.height() + 1
+            ))
             self._sel_rect.moveTopLeft(new_top_left)
+            self._clamp_offset()
             self.update()
             self._emit_preview()
         elif self._panning:
@@ -258,22 +397,26 @@ class ImageCropWidget(QWidget):
             self.setCursor(Qt.OpenHandCursor)
 
     def _clamp_offset(self):
+        """约束图片偏移，使选框范围始终完整落在图片内（图片小于选框时居中，不产生透明黑边）"""
         if not self._pixmap or self._sel_rect.isEmpty():
             return
-        base_scaled = self._pixmap.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        zoom_w = int(base_scaled.width() * self._zoom)
-        zoom_h = int(base_scaled.height() * self._zoom)
+        base_scaled = self._base_scaled_size()
+        zoom_w = max(1, int(base_scaled.width() * self._zoom))
+        zoom_h = max(1, int(base_scaled.height() * self._zoom))
         default_x = (self.width() - zoom_w) // 2
         default_y = (self.height() - zoom_h) // 2
-        sel_cx = self._sel_rect.center().x()
-        sel_cy = self._sel_rect.center().y()
-        margin = min(self._sel_rect.width(), self._sel_rect.height()) // 2
-        min_ox = sel_cx - default_x - zoom_w + margin
-        max_ox = sel_cx - default_x - margin
-        min_oy = sel_cy - default_y - zoom_h + margin
-        max_oy = sel_cy - default_y - margin
-        ox = max(min_ox, min(max_ox, self._img_offset.x()))
-        oy = max(min_oy, min(max_oy, self._img_offset.y()))
+        sel_left = self._sel_rect.x()
+        sel_top = self._sel_rect.y()
+        sel_w = self._sel_rect.width()
+        sel_h = self._sel_rect.height()
+
+        # 图左缘 <= 选框左缘 且 图右缘 >= 选框右缘（right 用排他边界）
+        min_ox = (sel_left + sel_w) - default_x - zoom_w
+        max_ox = sel_left - default_x
+        min_oy = (sel_top + sel_h) - default_y - zoom_h
+        max_oy = sel_top - default_y
+        ox = self._clamp_range(self._img_offset.x(), min_ox, max_ox)
+        oy = self._clamp_range(self._img_offset.y(), min_oy, max_oy)
         self._img_offset = QPoint(int(ox), int(oy))
         self._update_img_rect()
 
@@ -281,10 +424,10 @@ class ImageCropWidget(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         painter.fillRect(self.rect(), QColor(0x2D, 0x2D, 0x2D))
-        if not self._processed_pixmap:
+        scaled = self._get_display_pixmap()
+        if scaled is None:
             painter.end()
             return
-        scaled = self._processed_pixmap.scaled(self._img_rect.size(), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
         painter.drawPixmap(self._img_rect, scaled)
         overlay = QColor(0, 0, 0, 128)
         inter = self._sel_rect.intersected(self._img_rect)
@@ -345,23 +488,10 @@ class ImageCropWidget(QWidget):
             debug_log("get_cropped_image: 选区与图片无交集")
             return None
         debug_log(f"get_cropped_image: sel_rect={self._sel_rect}, img_rect={self._img_rect}, inter={inter}, target={self.target_w}x{self.target_h}")
-        img = self._pixmap.toImage().convertToFormat(QImage.Format_RGBA8888)
-        w, h = img.width(), img.height()
-        buf = img.bits()
-        buf.setsize(img.sizeInBytes())
-        pil_img = Image.frombytes("RGBA", (w, h), bytes(buf))
-        if self._brightness != 0:
-            pil_img = ImageEnhance.Brightness(pil_img).enhance(1.0 + self._brightness / 100.0)
-        if self._contrast != 0:
-            pil_img = ImageEnhance.Contrast(pil_img).enhance(1.0 + self._contrast / 100.0)
-        if self._saturation != 0:
-            pil_img = ImageEnhance.Color(pil_img).enhance(1.0 + self._saturation / 100.0)
-        if self._temperature != 0:
-            r, g, b, a = pil_img.split()
-            shift = self._temperature / 100.0 * 30
-            r = r.point(lambda x: min(255, max(0, int(x + shift))))
-            b = b.point(lambda x: min(255, max(0, int(x - shift))))
-            pil_img = Image.merge("RGBA", (r, g, b, a))
+        base_pil = self._get_full_pil_source()
+        if base_pil is None:
+            return None
+        pil_img = self._apply_adjustments(base_pil)
         scale_x = pil_img.width / self._img_rect.width()
         scale_y = pil_img.height / self._img_rect.height()
         crop_x = int((inter.x() - self._img_rect.x()) * scale_x)

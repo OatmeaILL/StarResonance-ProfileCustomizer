@@ -17,9 +17,10 @@ from PyQt5.QtWidgets import (
     QSizePolicy, QTextBrowser, QDialog, QFrame,
     QComboBox, QCheckBox
 )
-from PyQt5.QtCore import Qt, QThread, pyqtSignal, QRect, QPoint, QTimer
+from PyQt5.QtCore import Qt, QThread, pyqtSignal, QRect, QPoint, QTimer, QUrl
 from PyQt5.QtGui import (
-    QFont, QColor, QPixmap, QImage, QPainter, QPen, QTextCursor, QIcon
+    QFont, QColor, QPixmap, QImage, QPainter, QPen, QTextCursor, QIcon,
+    QDesktopServices
 )
 from PIL import Image
 
@@ -27,7 +28,7 @@ from .constants import (
     APP_VERSION,
     EXCLUDED_ASSET_NAMES, IMAGE_ICON, IMAGE_EASTEREGG,
 )
-from .paths import resource_path, app_dir, find_container_dir
+from .paths import resource_path, user_data_dir, cache_dir, program_dir, find_container_dir
 from .debug import debug_log, is_debug_enabled
 from .debug_panel import create_debug_resize_panel, apply_debug_resize
 from .win32_tools import (
@@ -43,7 +44,7 @@ from .image_crop import (
 )
 from .info_dialogs import show_tutorial_dialog, show_faq_dialog, show_about_dialog
 from .i18n import (
-    t, get_card_steps, get_avatar_steps,
+    t, get_card_steps, get_avatar_steps, get_language,
 )
 from . import pkg_ops
 
@@ -70,6 +71,24 @@ _ADJ_BTN_STYLE = (
 )
 
 
+def _write_json_atomic(path, data):
+    """原子写入 JSON：先写同目录临时文件并 fsync，再 os.replace，避免中断留下半截配置"""
+    tmp_path = path + '.tmp'
+    try:
+        with open(tmp_path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+        return True
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -82,17 +101,23 @@ class MainWindow(QMainWindow):
         self.resize(800, 600)
 
         self._pkg_files = []
-        self._config_path = os.path.join(app_dir(), 'config.json')
-        self._app_dir = app_dir()
-        self._bak_dir = os.path.join(self._app_dir, 'bak')
-        self._cache_dir = os.path.join(self._app_dir, 'cache')
+        # 持久化数据放用户目录，裁剪缓存放系统临时目录
+        data_dir = user_data_dir()
+        self._config_path = os.path.join(data_dir, 'config.json')
+        self._bak_dir = os.path.join(data_dir, 'bak')
+        self._cache_dir = cache_dir()
         self._search_thread = None
         self._search_stage = None
         self._search_candidates_count = 0
         self._apply_thread = None
         self._apply_msg_queue = None
         self._apply_poll_timer = None
+        self._preview_dialog = None
+        self._restart_cmd = None
+        self._cleanup_done = False
+        self._cleanup_result = (0, [])
         self._found_results = []
+        self._found_keys = set()
         self._card_result = None
         self._avatar_result = None
         self._card_cache_path = None
@@ -187,10 +212,10 @@ class MainWindow(QMainWindow):
         self.game_path_edit.setStyleSheet("padding: 4px; border-radius: 4px;")
         top_layout.addWidget(self.game_path_edit, 1)
 
-        btn_browse = QPushButton(t('btn_select_dir'))
-        btn_browse.setStyleSheet(_btn_style("#34495e", "#2c3e50"))
-        btn_browse.clicked.connect(self._browse_game_path)
-        top_layout.addWidget(btn_browse)
+        self.btn_browse = QPushButton(t('btn_select_dir'))
+        self.btn_browse.setStyleSheet(_btn_style("#34495e", "#2c3e50"))
+        self.btn_browse.clicked.connect(self._browse_game_path)
+        top_layout.addWidget(self.btn_browse)
 
         self.btn_restore = QPushButton(t('btn_restore'))
         self.btn_restore.setFixedWidth(70)
@@ -210,11 +235,11 @@ class MainWindow(QMainWindow):
         btn_faq.clicked.connect(lambda: show_faq_dialog(self))
         top_layout.addWidget(btn_faq)
 
-        btn_settings = QPushButton(t('btn_settings'))
-        btn_settings.setFixedWidth(70)
-        btn_settings.setStyleSheet(_btn_style("#9b59b6", "#8e44ad", padding="6px 12px"))
-        btn_settings.clicked.connect(self._show_settings_dialog)
-        top_layout.addWidget(btn_settings)
+        self.btn_settings = QPushButton(t('btn_settings'))
+        self.btn_settings.setFixedWidth(70)
+        self.btn_settings.setStyleSheet(_btn_style("#9b59b6", "#8e44ad", padding="6px 12px"))
+        self.btn_settings.clicked.connect(self._show_settings_dialog)
+        top_layout.addWidget(self.btn_settings)
 
         main_layout.addLayout(top_layout)
 
@@ -394,7 +419,7 @@ class MainWindow(QMainWindow):
         edit_layout = QHBoxLayout()
         left_panel = QVBoxLayout()
         self.crop_widget = ImageCropWidget(CARD_WIDTH, CARD_HEIGHT)
-        self.crop_widget._zoom_callback = lambda z: self.zoom_slider.setValue(int(z * 100))
+        self.crop_widget._zoom_callback = self._on_crop_zoom_changed
         self.crop_widget._preview_callback = self._update_preview
         left_panel.addWidget(self.crop_widget, 1)
 
@@ -562,8 +587,8 @@ class MainWindow(QMainWindow):
         self.game_status_label.setText(t('game_status_connected').format(display_name))
         self.game_status_label.setStyleSheet(
             "font-size: 14px; font-weight: bold; padding: 5px; color: #27ae60;")
-        self.btn_start_card.setEnabled(True)
-        self.btn_start_avatar.setEnabled(True)
+        self.btn_start_card.setEnabled(self._current_steps is None)
+        self.btn_start_avatar.setEnabled(self._current_steps is None)
         self.btn_capture_window.setEnabled(True)
         self.btn_capture_window.setText(t('btn_capture_window'))
 
@@ -577,11 +602,7 @@ class MainWindow(QMainWindow):
             if user32.IsWindow(self._manual_game_hwnd):
                 self._game_hwnd = self._manual_game_hwnd
                 display_name = self._manual_window_title if self._manual_window_title != t('no_title') else self._manual_process_name
-                self.game_status_label.setText(t('game_status_connected').format(display_name))
-                self.game_status_label.setStyleSheet(
-                    "font-size: 14px; font-weight: bold; padding: 5px; color: #27ae60;")
-                self.btn_start_card.setEnabled(True)
-                self.btn_start_avatar.setEnabled(True)
+                self._set_game_status('connected', display_name)
                 return
             else:
                 debug_log(f"手动捕获窗口已失效: hwnd={self._manual_game_hwnd}")
@@ -593,24 +614,39 @@ class MainWindow(QMainWindow):
         if hwnd:
             self._game_hwnd = hwnd
             display_name = window_title if window_title else t('window_title_default')
-            debug_log(f"检测到游戏窗口: hwnd={hwnd}, title={window_title}")
+            self._set_game_status('connected', display_name)
+        else:
+            self._game_hwnd = 0
+            if is_game_running():
+                self._set_game_status('running_no_window')
+            else:
+                self._set_game_status('none')
+
+    def _set_game_status(self, state, display_name=''):
+        """按状态更新游戏连接显示；状态未变化时跳过（避免每 3 秒重复设置样式与刷日志）"""
+        key = (state, display_name)
+        if getattr(self, '_game_status_key', None) == key:
+            return
+        self._game_status_key = key
+        if state == 'connected':
             self.game_status_label.setText(t('game_status_connected').format(display_name))
             self.game_status_label.setStyleSheet(
                 "font-size: 14px; font-weight: bold; padding: 5px; color: #27ae60;")
-            self.btn_start_card.setEnabled(True)
-            self.btn_start_avatar.setEnabled(True)
+            debug_log(f"检测到游戏窗口: {display_name}")
+            self.btn_start_card.setEnabled(self._current_steps is None)
+            self.btn_start_avatar.setEnabled(self._current_steps is None)
+        elif state == 'running_no_window':
+            self.game_status_label.setText(t('game_status_running_no_window'))
+            self.game_status_label.setStyleSheet(
+                "font-size: 14px; font-weight: bold; padding: 5px; color: #e67e22;")
+            debug_log("游戏进程运行中但未找到窗口")
+            self.btn_start_card.setEnabled(False)
+            self.btn_start_avatar.setEnabled(False)
         else:
-            self._game_hwnd = 0
-            running = is_game_running()
-            if running:
-                debug_log(f"游戏进程运行中但未找到窗口: {running}")
-                self.game_status_label.setText(t('game_status_running_no_window'))
-                self.game_status_label.setStyleSheet(
-                    "font-size: 14px; font-weight: bold; padding: 5px; color: #e67e22;")
-            else:
-                self.game_status_label.setText(t('game_status_not_detected'))
-                self.game_status_label.setStyleSheet(
-                    "font-size: 14px; font-weight: bold; padding: 5px; color: #e74c3c;")
+            self.game_status_label.setText(t('game_status_not_detected'))
+            self.game_status_label.setStyleSheet(
+                "font-size: 14px; font-weight: bold; padding: 5px; color: #e74c3c;")
+            debug_log("未检测到游戏进程或窗口")
             self.btn_start_card.setEnabled(False)
             self.btn_start_avatar.setEnabled(False)
 
@@ -762,28 +798,30 @@ class MainWindow(QMainWindow):
                 self._debug_resize_group.setVisible(debug_enabled)
                 debug_log(f"  debug={debug_enabled}, 调试面板={'显示' if debug_enabled else '隐藏'}")
                 self._update_assigned_label()
+                # 开关类配置先独立读取，避免几何数据异常连带重置用户设置
+                self._confirm_on_exit = bool(config.get('confirm_on_exit', True))
                 # 恢复上次窗口大小和位置
-                geometry = config.get('window_geometry')
-                if geometry and isinstance(geometry, list) and len(geometry) == 4:
-                    x, y, w, h = geometry
-                    # 确保窗口位置在可见屏幕范围内（避免恢复到已断开的显示器）
-                    screens = QApplication.screens()
-                    in_screen = False
-                    for screen in screens:
-                        geo = screen.availableGeometry()
-                        if geo.contains(QPoint(x + w // 2, y + h // 2)):
-                            in_screen = True
-                            break
-                    if in_screen:
-                        self.setGeometry(x, y, w, h)
+                try:
+                    geometry = config.get('window_geometry')
+                    if geometry and isinstance(geometry, list) and len(geometry) == 4 \
+                            and all(isinstance(v, (int, float)) for v in geometry):
+                        x, y, w, h = (int(v) for v in geometry)
+                        screens = QApplication.screens()
+                        in_screen = False
+                        for screen in screens:
+                            geo = screen.availableGeometry()
+                            if geo.contains(QPoint(x + w // 2, y + h // 2)):
+                                in_screen = True
+                                break
+                        if in_screen:
+                            self.setGeometry(x, y, w, h)
+                        else:
+                            debug_log(f"  保存的窗口位置不在任何屏幕上，忽略: x={x}, y={y}")
                         if config.get('window_maximized'):
                             self.showMaximized()
-                        debug_log(f"  恢复窗口位置: x={x}, y={y}, w={w}, h={h}"
-                                  f"{', 最大化' if config.get('window_maximized') else ''}")
-                    else:
-                        debug_log(f"  保存的窗口位置不在任何屏幕上，忽略: x={x}, y={y}")
-                # 读取退出确认开关（默认开启）
-                self._confirm_on_exit = bool(config.get('confirm_on_exit', True))
+                        debug_log(f"  恢复窗口位置: x={x}, y={y}, w={w}, h={h}, 最大化={bool(config.get('window_maximized'))}")
+                except Exception as geo_err:
+                    debug_log(f"恢复窗口几何异常（不影响其他配置）: {geo_err}")
             else:
                 debug_log("配置文件不存在，跳过加载")
                 self._confirm_on_exit = True
@@ -798,8 +836,12 @@ class MainWindow(QMainWindow):
                 try:
                     with open(self._config_path, 'r', encoding='utf-8') as f:
                         config = json.load(f)
+                    if not isinstance(config, dict):
+                        config = {}
                 except Exception as e:
-                    debug_log(f"读取已有配置失败，将创建新配置: {e}")
+                    # 已有配置损坏/读取失败时不以空字典覆盖，避免抹掉 language/debug 等设置
+                    debug_log(f"读取已有配置失败，跳过本次写入以保护原文件: {e}")
+                    return
             game_path = self.game_path_edit.text().strip()
             if game_path:
                 config['game_path'] = game_path
@@ -810,25 +852,84 @@ class MainWindow(QMainWindow):
             config['quick_n'] = self.quick_n_spin.value()
             if self._card_result:
                 config['card_result'] = self._card_result
+            else:
+                config.pop('card_result', None)
             if self._avatar_result:
                 config['avatar_result'] = self._avatar_result
-            with open(self._config_path, 'w', encoding='utf-8') as f:
-                json.dump(config, f, indent=2, ensure_ascii=False)
+            else:
+                config.pop('avatar_result', None)
+            _write_json_atomic(self._config_path, config)
             debug_log(f"配置已保存: {self._config_path}")
         except Exception as e:
             debug_log(f"保存配置异常: {e}")
 
     # ==================== PKG 扫描 / 搜索 ====================
 
+    def _is_applying(self):
+        return self._apply_thread is not None and self._apply_thread.is_alive()
+
+    def _is_search_running(self):
+        return self._search_thread is not None and self._search_thread.isRunning()
+
+    def _warn_if_applying(self):
+        if self._is_applying():
+            QMessageBox.information(self, t('tip'), t('msg_busy_applying'))
+            return True
+        return False
+
+    def _set_searching_ui(self, searching):
+        self.btn_search.setEnabled((not searching) and bool(self._pkg_files))
+        self.btn_stop.setEnabled(searching)
+        self.btn_scan.setEnabled(not searching)
+        self.btn_browse.setEnabled(not searching)
+        self.radio_quick.setEnabled(not searching)
+        self.radio_deep.setEnabled(not searching)
+        self.quick_n_spin.setEnabled(not searching)
+
+    def _is_path_in_current_container(self, path):
+        """校验 pkg 绝对路径位于当前界面所选游戏目录的 container 下"""
+        if not path:
+            return False
+        try:
+            cdir = find_container_dir(self.game_path_edit.text().strip())
+            if not cdir:
+                return False
+            ncd = os.path.normcase(os.path.normpath(cdir))
+            np = os.path.normcase(os.path.normpath(os.path.abspath(path)))
+            return os.path.commonpath([np, ncd]) == ncd
+        except (ValueError, OSError):
+            return False
+
+    def _result_identity(self, r):
+        if not r:
+            return None
+        return (os.path.normcase(os.path.abspath(r.get('pkg_path', ''))), str(r.get('path_id')))
+
     def _browse_game_path(self):
+        if self._warn_if_applying():
+            return
+        if self._is_search_running():
+            QMessageBox.information(self, t('tip'), t('msg_busy_applying'))
+            return
         d = QFileDialog.getExistingDirectory(self, t('msg_select_dir'))
         if d:
             debug_log(f"用户选择游戏目录: {d}")
             self.game_path_edit.setText(d)
+            # 切换游戏目录后清理不属于新目录的旧搜索结果，防止写到别的客户端
+            if self._card_result and not self._is_path_in_current_container(self._card_result.get('pkg_path')):
+                self._card_result = None
+            if self._avatar_result and not self._is_path_in_current_container(self._avatar_result.get('pkg_path')):
+                self._avatar_result = None
+            self._update_assigned_label()
+            self.btn_import_card.setEnabled(self._card_result is not None)
+            self.btn_import_avatar.setEnabled(self._avatar_result is not None)
+            self._update_next_button()
             self._save_config()
             self._scan_pkg_files()
 
     def _scan_pkg_files(self):
+        if self._warn_if_applying() or self._is_search_running():
+            return
         game_path = self.game_path_edit.text().strip()
         if not game_path:
             debug_log("_scan_pkg_files: game_path为空，跳过")
@@ -843,7 +944,13 @@ class MainWindow(QMainWindow):
         self._pkg_files = []
         skipped = 0
         skipped_meta = 0
-        for f in os.listdir(container_dir):
+        try:
+            names = os.listdir(container_dir)
+        except OSError as e:
+            debug_log(f"读取 container 目录失败: {e}")
+            QMessageBox.warning(self, t('tip'), t('msg_no_container').format(game_path))
+            return
+        for f in names:
             if f.lower().endswith('.pkg'):
                 if f.lower() in PkgFile.EXCLUDED_PKGS:
                     skipped_meta += 1
@@ -860,7 +967,7 @@ class MainWindow(QMainWindow):
         self._pkg_files.sort()
         workers = PkgSearchThread.calc_workers(self._pkg_files)
         debug_log(f"_scan_pkg_files: 找到{len(self._pkg_files)}个PKG, 跳过{skipped}个>1G, {skipped_meta}个meta, 线程数={workers}")
-        self.btn_search.setEnabled(len(self._pkg_files) > 0)
+        self.btn_search.setEnabled(len(self._pkg_files) > 0 and not self._is_search_running())
         self.search_log.appendPlainText(
             t('msg_scan_done').format(len(self._pkg_files), skipped, skipped_meta, workers)
         )
@@ -868,6 +975,8 @@ class MainWindow(QMainWindow):
         self._save_config()
 
     def _do_search(self):
+        if self._warn_if_applying() or self._is_search_running():
+            return
         asset_type = "Texture2D"
         asset_name = "personalzone_player_bg"
         if not self._pkg_files:
@@ -876,6 +985,7 @@ class MainWindow(QMainWindow):
         self.result_table.setRowCount(0)
         self.search_log.clear()
         self._found_results = []
+        self._found_keys = set()
         self.progress_bar.setValue(0)
         workers = PkgSearchThread.calc_workers(self._pkg_files)
         mode_str = t('radio_quick') if self.radio_quick.isChecked() else t('radio_full')
@@ -883,9 +993,7 @@ class MainWindow(QMainWindow):
         self.search_log.appendPlainText(
             t('msg_search_start').format(mode_str, asset_type, asset_name, len(self._pkg_files), workers)
         )
-        self.btn_search.setEnabled(False)
-        self.btn_stop.setEnabled(True)
-        self.btn_scan.setEnabled(False)
+        self._set_searching_ui(True)
         self.status_label.setText(t('status_searching'))
         # 快速模式：优先尝试从上次记录的pkg路径预检测，命中则跳过全量扫描
         if self.radio_quick.isChecked():
@@ -900,7 +1008,10 @@ class MainWindow(QMainWindow):
         self._start_search_thread(self._pkg_files, asset_type, asset_name, workers, stage='full')
 
     def _get_cached_quick_pkgs(self):
-        """从config读取上次快速查找使用的pkg路径（去重、过滤存在的）"""
+        """从config读取上次快速查找使用的pkg路径，且必须属于当前已扫描的 PKG 列表"""
+        current_map = {
+            os.path.normcase(os.path.abspath(p)): p for p in self._pkg_files
+        }
         candidates = []
         seen = set()
         try:
@@ -910,47 +1021,69 @@ class MainWindow(QMainWindow):
                 for key in ('card_result', 'avatar_result'):
                     r = cfg.get(key) or {}
                     p = r.get('pkg_path', '')
-                    if not p or p in seen or not os.path.isfile(p):
+                    if not p:
+                        continue
+                    norm = os.path.normcase(os.path.abspath(p))
+                    if norm in seen or norm not in current_map:
+                        continue
+                    p_real = current_map[norm]
+                    if not os.path.isfile(p_real):
                         continue
                     try:
-                        if os.path.getsize(p) > PkgFile.MAX_PKG_SIZE:
+                        if os.path.getsize(p_real) > PkgFile.MAX_PKG_SIZE:
                             continue
                     except OSError:
                         continue
-                    if os.path.basename(p).lower() in PkgFile.EXCLUDED_PKGS:
+                    if os.path.basename(p_real).lower() in PkgFile.EXCLUDED_PKGS:
                         continue
-                    candidates.append(p)
-                    seen.add(p)
+                    candidates.append(p_real)
+                    seen.add(norm)
         except Exception as e:
             debug_log(f"读取缓存的PKG路径失败: {e}")
         return candidates
 
     def _start_search_thread(self, pkg_files, asset_type, asset_name, workers, stage):
-        """启动PkgSearchThread，stage标记预检测/全量"""
+        """启动PkgSearchThread，stage标记预检测/全量；拒绝并发覆盖运行中的线程"""
+        if self._search_thread is not None and self._search_thread.isRunning():
+            debug_log("拒绝启动新搜索：已有搜索线程正在运行")
+            return
         self._search_stage = stage
         self._search_candidates_count = len(pkg_files)
-        self._search_thread = PkgSearchThread(pkg_files, asset_type, asset_name, max_workers=workers)
-        self._search_thread.progress.connect(self._on_search_progress)
-        self._search_thread.found.connect(self._on_search_found)
-        self._search_thread.finished.connect(self._on_search_finished)
-        self._search_thread.start()
+        t = PkgSearchThread(pkg_files, asset_type, asset_name, max_workers=workers)
+        self._search_thread = t
+        t.progress.connect(self._on_search_progress)
+        t.found.connect(self._on_search_found)
+        # 用 Qt 内置 finished（run 完全退出后才发射）做收尾，旧线程不会在运行中被替换销毁
+        t.finished.connect(lambda _t=t: self._on_search_thread_done(_t))
+        t.start()
 
     def _stop_search(self):
         if self._search_thread and self._search_thread.isRunning():
-            self._search_thread.stop()
+            self._search_thread.stop(by_user=True)
+            self.btn_stop.setEnabled(False)
             debug_log("用户停止搜索")
             self.search_log.appendPlainText(t('msg_search_stopped'))
 
     def _on_search_progress(self, current, total, msg):
+        sender = self.sender()
+        if sender is not None and sender is not self._search_thread:
+            return
         self.progress_bar.setMaximum(total)
         self.progress_bar.setValue(current)
         self.status_label.setText(t('status_searching_progress').format(current, total, msg))
 
     def _on_search_found(self, pkg_path, class_name, asset_name, path_id, entry_index):
+        sender = self.sender()
+        if sender is not None and sender is not self._search_thread:
+            return
         if asset_name.lower() in EXCLUDED_ASSET_NAMES:
             debug_log(f"搜索排除废弃资源: {asset_name} in {os.path.basename(pkg_path)}")
             self.search_log.appendPlainText(t('msg_search_excluded').format(asset_name, os.path.basename(pkg_path)))
             return
+        dedup_key = (os.path.normcase(os.path.abspath(pkg_path)), int(entry_index), str(path_id))
+        if dedup_key in self._found_keys:
+            return
+        self._found_keys.add(dedup_key)
         debug_log(f"搜索找到: {asset_name} ({class_name}) in {os.path.basename(pkg_path)} 条目#{entry_index}")
         row = self.result_table.rowCount()
         self.result_table.setRowCount(row + 1)
@@ -970,36 +1103,47 @@ class MainWindow(QMainWindow):
             unique_pkgs = set(r['pkg_path'] for r in self._found_results)
             if len(unique_pkgs) >= n:
                 if self._search_thread and self._search_thread.isRunning():
+                    # 自动达标提前停止（非用户取消）：快速模式下预查找/全量扫描都适用
                     self._search_thread.stop()
                     debug_log(f"快速查找: 已找到{n}个数据包，停止")
                     self.search_log.appendPlainText(t('msg_quick_stop').format(n))
 
-    def _on_search_finished(self, found_count, scanned_count):
-        self.btn_search.setEnabled(True)
-        self.btn_stop.setEnabled(False)
-        self.btn_scan.setEnabled(True)
+    def _on_search_thread_done(self, thread):
+        if thread is not self._search_thread:
+            thread.deleteLater()
+            return
+        found_count, scanned_count, user_stopped = getattr(thread, 'result_summary', (0, 0, False))
+        self._search_thread = None
+        thread.deleteLater()
+
         self.progress_bar.setValue(0)
+        self._set_searching_ui(False)
+
         actual_found = len(self._found_results)
-        debug_log(f"搜索完成(stage={self._search_stage}): 扫描{scanned_count}个PKG, 找到{actual_found}个有效匹配")
-        # 预查找阶段：命中目标则直接应用，否则回退全量扫描
+        debug_log(f"搜索完成(stage={self._search_stage}, user_stopped={user_stopped}): 扫描{scanned_count}个PKG, 找到{actual_found}个有效匹配")
         if self._search_stage == 'pre':
             n = self.quick_n_spin.value()
             unique_pkgs = {r['pkg_path'] for r in self._found_results}
             target = min(n, self._search_candidates_count)
-            if actual_found > 0 and len(unique_pkgs) >= target:
-                debug_log(f"预查找命中: unique={len(unique_pkgs)}/{target}")
-                self.search_log.appendPlainText(t('msg_pre_search_hit'))
+            # 命中目标，或用户中途停止且已有结果：直接应用已找到的结果，不再转全量
+            if actual_found > 0 and (len(unique_pkgs) >= target or user_stopped):
+                debug_log(f"预查找应用结果: unique={len(unique_pkgs)}/{target}, user_stopped={user_stopped}")
+                if not user_stopped:
+                    self.search_log.appendPlainText(t('msg_pre_search_hit'))
                 self._apply_search_results(scanned_count, actual_found)
+                return
+            if user_stopped:
+                # 用户停止且无结果：只恢复状态，不自动转全量扫描
+                self.status_label.setText(t('msg_search_stopped'))
                 return
             debug_log(f"预查找未命中(unique={len(unique_pkgs)}/{target})，回退全量")
             self.search_log.appendPlainText(t('msg_pre_search_miss'))
-            self.btn_search.setEnabled(False)
-            self.btn_stop.setEnabled(True)
-            self.btn_scan.setEnabled(False)
+            self._set_searching_ui(True)
             self.status_label.setText(t('status_full_searching'))
             workers = PkgSearchThread.calc_workers(self._pkg_files)
             self._start_search_thread(self._pkg_files, "Texture2D", "personalzone_player_bg", workers, stage='full')
             return
+        # 全量/快速全量：正常结束或用户手动停止，都应用已有结果（与旧版行为一致）
         self._apply_search_results(scanned_count, actual_found)
 
     def _apply_search_results(self, scanned_count, actual_found):
@@ -1012,7 +1156,6 @@ class MainWindow(QMainWindow):
                 'name': os.path.basename(pkg_path), 'path': pkg_path,
                 'asset_name': first_result['asset_name'],
             }
-            self._save_config()
             self._auto_assign()
             QMessageBox.information(self, t('tip'),
                 t('msg_search_complete').format(actual_found))
@@ -1024,30 +1167,43 @@ class MainWindow(QMainWindow):
                 t('msg_search_no_result').format(scanned_count))
 
     def _auto_assign(self):
+        # 先清空旧槽位，避免结果不足时残留上一次/配置里的旧分配
+        self._card_result = None
+        self._avatar_result = None
+        for row in range(self.result_table.rowCount()):
+            self.result_table.setItem(row, 3, QTableWidgetItem(""))
         if len(self._found_results) >= 1:
             self._card_result = self._found_results[0]
             self._update_table_assign(0, t('workflow_card'))
             debug_log(f"自动分配名片: {self._card_result['asset_name']}")
-        if len(self._found_results) >= 2:
-            self._avatar_result = self._found_results[1]
-            self._update_table_assign(1, t('workflow_avatar'))
-            debug_log(f"自动分配头像: {self._avatar_result['asset_name']}")
+            for idx in range(1, len(self._found_results)):
+                if self._result_identity(self._found_results[idx]) != self._result_identity(self._card_result):
+                    self._avatar_result = self._found_results[idx]
+                    self._update_table_assign(idx, t('workflow_avatar'))
+                    break
+            if self._avatar_result:
+                debug_log(f"自动分配头像: {self._avatar_result['asset_name']}")
         self._update_assigned_label()
         self._save_config()
         self.btn_import_card.setEnabled(self._card_result is not None)
         self.btn_import_avatar.setEnabled(self._avatar_result is not None)
+        self._update_next_button()
         if self._found_results:
             self.tabs.setTabEnabled(1, True)
             self.tabs.setTabEnabled(2, False)
-        # 检查资源编号是否超过12，超过则提示用户
         if self._card_result:
             self._check_asset_index_hint(self._card_result['asset_name'])
         if self._avatar_result:
             self._check_asset_index_hint(self._avatar_result['asset_name'])
 
     def _assign_card(self):
+        if self._warn_if_applying():
+            return
         result = self._get_selected_result()
         if result:
+            if self._avatar_result and self._result_identity(result) == self._result_identity(self._avatar_result):
+                QMessageBox.warning(self, t('tip'), t('msg_same_target_assign'))
+                return
             self._card_result = result
             debug_log(f"手动分配名片: {result['asset_name']}")
             self._update_table_assign(self.result_table.currentRow(), t('workflow_card'))
@@ -1057,8 +1213,13 @@ class MainWindow(QMainWindow):
             self._check_asset_index_hint(result['asset_name'])
 
     def _assign_avatar(self):
+        if self._warn_if_applying():
+            return
         result = self._get_selected_result()
         if result:
+            if self._card_result and self._result_identity(result) == self._result_identity(self._card_result):
+                QMessageBox.warning(self, t('tip'), t('msg_same_target_assign'))
+                return
             self._avatar_result = result
             debug_log(f"手动分配头像: {result['asset_name']}")
             self._update_table_assign(self.result_table.currentRow(), t('workflow_avatar'))
@@ -1095,78 +1256,88 @@ class MainWindow(QMainWindow):
     # ==================== 图片编辑 ====================
 
     def _import_card_image(self):
+        if self._warn_if_applying():
+            return
         in_path, _ = QFileDialog.getOpenFileName(
             self, t('file_select_card'), "", t('file_filter_image'))
         if in_path:
             debug_log(f"导入名片图片: {in_path}")
-            self._current_edit_type = 'card'
-            self._load_image_to_editor(in_path, CARD_WIDTH, CARD_HEIGHT)
-            self.edit_type_label.setText(t('edit_type_card').format(CARD_WIDTH, CARD_HEIGHT))
-            self.btn_crop_ok.setEnabled(True)
+            if self._load_image_to_editor(in_path, CARD_WIDTH, CARD_HEIGHT):
+                self._current_edit_type = 'card'
+                self.edit_type_label.setText(t('edit_type_card').format(CARD_WIDTH, CARD_HEIGHT))
+                self.btn_crop_ok.setEnabled(True)
 
     def _import_avatar_image(self):
+        if self._warn_if_applying():
+            return
         in_path, _ = QFileDialog.getOpenFileName(
             self, t('file_select_avatar'), "", t('file_filter_image'))
         if in_path:
             debug_log(f"导入头像图片: {in_path}")
-            self._current_edit_type = 'avatar'
-            self._load_image_to_editor(in_path, AVATAR_WIDTH, AVATAR_HEIGHT)
-            self.edit_type_label.setText(t('edit_type_avatar').format(AVATAR_WIDTH, AVATAR_HEIGHT))
-            self.btn_crop_ok.setEnabled(True)
+            if self._load_image_to_editor(in_path, AVATAR_WIDTH, AVATAR_HEIGHT):
+                self._current_edit_type = 'avatar'
+                self.edit_type_label.setText(t('edit_type_avatar').format(AVATAR_WIDTH, AVATAR_HEIGHT))
+                self.btn_crop_ok.setEnabled(True)
+
+    def _reset_editor_sliders_ui(self, include_zoom=True):
+        """批量复位滑块 UI（阻断信号，避免连发多次全图重建）"""
+        sliders = [
+            (self.brightness_slider, self.brightness_val_label, 0, "0"),
+            (self.contrast_slider, self.contrast_val_label, 0, "0"),
+            (self.saturation_slider, self.saturation_val_label, 0, "0"),
+            (self.temperature_slider, self.temperature_val_label, 0, "0"),
+        ]
+        if include_zoom:
+            sliders.append((self.zoom_slider, self.zoom_val_label, 100, "100%"))
+        for slider, label, value, text in sliders:
+            slider.blockSignals(True)
+            slider.setValue(value)
+            slider.blockSignals(False)
+            label.setText(text)
 
     def _load_image_to_editor(self, image_path, target_w, target_h):
+        """加载并转换图片到编辑器；完整成功才提交状态并返回 True，失败返回 False"""
         debug_log(f"加载图片到编辑器: path={image_path}, target={target_w}x{target_h}")
         try:
-            pil_img = Image.open(image_path)
-        except ImportError:
-            debug_log(f"Image.open ImportError, 尝试BytesIO回退: {image_path}")
-            try:
-                from PIL import Image as _Img
-                import io as _io
-                with open(image_path, 'rb') as _f:
-                    raw = _f.read()
-                pil_img = _Img.open(_io.BytesIO(raw))
-                pil_img.load()
-                debug_log(f"BytesIO回退成功: {image_path}")
-            except Exception as e2:
-                debug_log(f"BytesIO回退也失败: {e2}")
-                QMessageBox.critical(self, t('msg_image_load_title'),
-                    t('msg_image_load_failed').format(image_path, e2))
-                return
+            with Image.open(image_path) as im:
+                debug_log(f"图片原始: size={im.size}, mode={im.mode}, format={im.format}")
+                im.load()
+                if im.mode != 'RGBA':
+                    im = im.convert('RGBA')
+                w, h = im.size
+                data = im.tobytes()
+                qimg = QImage(data, w, h, w * 4, QImage.Format_RGBA8888)
+                pixmap = QPixmap.fromImage(qimg)
+        except (Image.DecompressionBombError, Image.DecompressionBombWarning) as e:
+            debug_log(f"图片像素超限触发炸弹保护: {e}")
+            QMessageBox.critical(self, t('msg_image_load_title'),
+                t('msg_image_load_failed').format(image_path, f"Image too large (decompression bomb protection): {e}"))
+            return False
         except Exception as e:
-            debug_log(f"图片加载失败: {e}")
+            debug_log(f"图片加载/解码失败: {type(e).__name__}: {e}")
             QMessageBox.critical(self, t('msg_image_load_title'),
                 t('msg_image_load_failed').format(image_path, e))
-            return
+            return False
+
         try:
-            debug_log(f"图片原始: size={pil_img.size}, mode={pil_img.mode}, format={pil_img.format}")
-            if pil_img.mode != 'RGBA':
-                pil_img = pil_img.convert('RGBA')
-                debug_log(f"图片已转换为RGBA")
-            data = pil_img.tobytes()
-            qimg = QImage(data, pil_img.width, pil_img.height, pil_img.width * 4, QImage.Format_RGBA8888)
-            pixmap = QPixmap.fromImage(qimg)
             if pixmap.isNull():
-                debug_log(f"QPixmap为空，图片数据无效: {image_path}")
                 QMessageBox.critical(self, t('msg_image_load_title'),
                     t('msg_image_invalid').format(image_path))
-                return
+                return False
             self.crop_widget.target_w = target_w
             self.crop_widget.target_h = target_h
             self.crop_widget.aspect_ratio = target_w / target_h
+            self._reset_editor_sliders_ui()
+            # set_image 内部已统一清零四项调色与缩放并单次重建预览
             self.crop_widget.set_image(pixmap)
-            self.brightness_slider.setValue(0)
-            self.contrast_slider.setValue(0)
-            self.zoom_slider.setValue(100)
-            self.brightness_val_label.setText("0")
-            self.contrast_val_label.setText("0")
-            self.zoom_val_label.setText("100%")
             self.tabs.setCurrentIndex(1)
-            debug_log(f"图片加载到编辑器成功: {pil_img.width}x{pil_img.height}")
+            debug_log(f"图片加载到编辑器成功: {w}x{h}")
+            return True
         except Exception as e:
             debug_log(f"图片处理失败: {e}")
             QMessageBox.critical(self, t('msg_image_process_title'),
                 t('msg_image_process_failed').format(image_path, e))
+            return False
 
     def _on_brightness_changed(self, val):
         self.brightness_val_label.setText(str(val))
@@ -1196,26 +1367,47 @@ class MainWindow(QMainWindow):
         self.zoom_val_label.setText("100%")
 
     def _reset_adjustments(self):
-        self.brightness_slider.setValue(0)
-        self.contrast_slider.setValue(0)
-        self.saturation_slider.setValue(0)
-        self.temperature_slider.setValue(0)
+        # 「重置图片」只恢复四项调色参数，缩放/位置由「复位图片」负责，避免滑块与内部缩放状态不一致
+        self._reset_editor_sliders_ui(include_zoom=False)
         self.crop_widget.reset_adjustments()
 
+    def _on_crop_zoom_changed(self, z):
+        """crop_widget 内部缩放变化（如滚轮）回写滑块：四舍五入且阻断信号防止回环"""
+        pct = max(1, min(300, int(round(z * 100))))
+        self.zoom_slider.blockSignals(True)
+        self.zoom_slider.setValue(pct)
+        self.zoom_slider.blockSignals(False)
+        self.zoom_val_label.setText(f"{pct}%")
+
     def _update_preview(self, pixmap):
-        if pixmap:
+        if pixmap and not pixmap.isNull():
             self._last_preview_source = pixmap
             scaled = pixmap.scaled(self.thumb_label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
             draw_preview_border(scaled)
             self.thumb_label.setPixmap(scaled)
-        self._update_preview_dialog()
+        else:
+            self._last_preview_source = None
+            self.thumb_label.clear()
+        # 复用本次已生成的预览 pixmap，避免大图预览窗口再算一遍裁剪
+        self._update_preview_dialog(pixmap)
+
+    def _on_preview_dialog_destroyed(self, *_args):
+        self._preview_dialog = None
 
     def _show_preview_dialog(self):
-        if hasattr(self, '_preview_dialog') and self._preview_dialog is not None and self._preview_dialog.isVisible():
+        if self._preview_dialog is not None:
+            # 复用已存在实例（含被用户 X 隐藏但未销毁的情况）
+            if self.crop_widget.has_image():
+                self._update_preview_dialog()
+            else:
+                self._show_easter_egg()
+            self._preview_dialog.show()
             self._preview_dialog.raise_()
-            self._update_preview_dialog()
+            self._preview_dialog.activateWindow()
             return
         self._preview_dialog = QDialog(self, Qt.Window)
+        self._preview_dialog.setAttribute(Qt.WA_DeleteOnClose, True)
+        self._preview_dialog.destroyed.connect(self._on_preview_dialog_destroyed)
         self._preview_dialog.setWindowTitle(t('preview_title'))
         self._preview_dialog.setStyleSheet("background-color: #2B2B2B;")
         self._preview_dialog.setWindowFlags(self._preview_dialog.windowFlags() | Qt.WindowMinMaxButtonsHint)
@@ -1266,28 +1458,26 @@ class MainWindow(QMainWindow):
         self._preview_hint_label.show()
         self._preview_dialog.setWindowTitle(t('preview_title'))
 
-    def _update_preview_dialog(self):
-        if not hasattr(self, '_preview_dialog') or self._preview_dialog is None or not self._preview_dialog.isVisible():
+    def _update_preview_dialog(self, pixmap=None):
+        if self._preview_dialog is None or not self._preview_dialog.isVisible():
             return
-        cropped = self.crop_widget.get_cropped_image()
-        if cropped is None:
+        # 优先复用调用方刚生成的预览 pixmap；未传入时用缓存的最近预览，避免重复裁剪计算
+        if pixmap is None:
+            pixmap = self._last_preview_source
+        if pixmap is None or pixmap.isNull():
+            pixmap = self.crop_widget.get_preview_pixmap()
+        if pixmap is None or pixmap.isNull():
             return
-        # 有真实预览内容时隐藏彩蛋提示（彩蛋 -> 正常预览的切换）
+        w, h = pixmap.width(), pixmap.height()
         hint = getattr(self, '_preview_hint_label', None)
         if hint is not None:
             hint.hide()
-        data = cropped.tobytes()
-        w, h = cropped.width, cropped.height
-        qimg = QImage(data, w, h, w * 4, QImage.Format_RGBA8888)
-        pixmap = QPixmap.fromImage(qimg)
-        # primaryScreen() 在某些场景（远程桌面断开、无显示器等）可能返回 None
         screen = QApplication.primaryScreen()
         if screen is not None:
             screen_geo = screen.geometry()
             max_w = min(w, screen_geo.width() - 100)
             max_h = min(h, screen_geo.height() - 100)
         else:
-            # 回退：使用固定最大尺寸，避免在无屏幕环境下崩溃
             max_w = min(w, 1600)
             max_h = min(h, 900)
         scaled = pixmap.scaled(max_w, max_h, Qt.KeepAspectRatio, Qt.SmoothTransformation)
@@ -1296,25 +1486,40 @@ class MainWindow(QMainWindow):
         self._preview_dialog.setWindowTitle(t('preview_title_size').format(w, h))
 
     def _confirm_crop(self):
+        if self._warn_if_applying():
+            return
+        if self._current_edit_type not in ('card', 'avatar'):
+            QMessageBox.warning(self, t('tip'), t('msg_no_crop_image'))
+            return
         cropped = self.crop_widget.get_cropped_image()
         if cropped is None:
             debug_log("裁剪确认: 没有可裁剪的图片")
             QMessageBox.warning(self, t('tip'), t('msg_no_crop_image'))
             return
-        os.makedirs(self._cache_dir, exist_ok=True)
-        if self._current_edit_type == 'card':
-            self._card_cache_path = os.path.join(self._cache_dir, "card_custom.png")
-            cropped.save(self._card_cache_path, 'PNG')
-            debug_log(f"名片裁剪结果已保存: {self._card_cache_path} ({cropped.width}x{cropped.height})")
-            self.search_log.appendPlainText(t('log_card_saved'))
-        elif self._current_edit_type == 'avatar':
-            self._avatar_cache_path = os.path.join(self._cache_dir, "avatar_custom.png")
-            cropped.save(self._avatar_cache_path, 'PNG')
-            debug_log(f"头像裁剪结果已保存: {self._avatar_cache_path} ({cropped.width}x{cropped.height})")
-            self.search_log.appendPlainText(t('log_avatar_saved'))
-        data = cropped.tobytes()
-        qimg = QImage(data, cropped.width, cropped.height, cropped.width * 4, QImage.Format_RGBA8888)
-        self._update_preview(QPixmap.fromImage(qimg))
+        final_path = ""
+        try:
+            os.makedirs(self._cache_dir, exist_ok=True)
+            if self._current_edit_type == 'card':
+                final_path = os.path.join(self._cache_dir, "card_custom.png")
+                self._card_cache_path = final_path
+                log_key = 'log_card_saved'
+            else:
+                final_path = os.path.join(self._cache_dir, "avatar_custom.png")
+                self._avatar_cache_path = final_path
+                log_key = 'log_avatar_saved'
+            # 临时文件 + 原子替换，避免写包线程读取到写入一半的 PNG
+            tmp_path = final_path + '.tmp'
+            cropped.save(tmp_path, 'PNG')
+            os.replace(tmp_path, final_path)
+        except Exception as e:
+            debug_log(f"保存裁剪结果失败: {e}")
+            QMessageBox.critical(self, t('msg_image_process_title'),
+                t('msg_image_process_failed').format(final_path, e))
+            return
+        debug_log(f"裁剪结果已保存: {final_path} ({cropped.width}x{cropped.height})")
+        self.search_log.appendPlainText(t(log_key))
+        # 确认裁剪后同步右侧预览为实际落盘效果
+        self._update_preview(QPixmap(final_path))
         self._update_next_button()
         type_name = t('workflow_card') if self._current_edit_type == 'card' else t('workflow_avatar')
         QMessageBox.information(self, t('tip'),
@@ -1328,6 +1533,11 @@ class MainWindow(QMainWindow):
     # ==================== PKG 应用 / 备份还原 / 退出 ====================
 
     def _apply_changes(self):
+        if self._warn_if_applying():
+            return
+        if self._is_search_running():
+            QMessageBox.information(self, t('tip'), t('msg_busy_applying'))
+            return
         tasks = []
         if self._card_cache_path and os.path.exists(self._card_cache_path) and self._card_result:
             tasks.append((t('workflow_card'), self._card_result, self._card_cache_path))
@@ -1338,22 +1548,36 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, t('tip'), t('msg_no_task'))
             return
 
+        # 安全边界：只允许写入当前所选游戏目录下的 container，拒绝跨客户端误改
+        for _label, _result, _cp in tasks:
+            if not self._is_path_in_current_container(_result.get('pkg_path')):
+                debug_log(f"拒绝应用：目标包不在当前游戏 container 下: {_result.get('pkg_path')}")
+                QMessageBox.warning(self, t('tip'), t('msg_cross_client_pkg'))
+                return
+
         self.status_label.setText(t('status_applying'))
         self.progress_bar.setValue(5)
         self.btn_next_step.setEnabled(False)
         self.btn_import_card.setEnabled(False)
         self.btn_import_avatar.setEnabled(False)
+        self.btn_crop_ok.setEnabled(False)
+        self.btn_restore.setEnabled(False)
+        self.btn_browse.setEnabled(False)
+        self.btn_settings.setEnabled(False)
+        self.btn_scan.setEnabled(False)
+        self.btn_search.setEnabled(False)
 
         self._apply_msg_queue = queue.Queue()
-        self._apply_result = None
         debug_log(f"启动应用修改子线程: {len(tasks)}个任务, bak_dir={self._bak_dir}")
+
+        msg_queue = self._apply_msg_queue
 
         def worker():
             try:
                 success = apply_changes(
                     tasks,
-                    progress_callback=lambda pct: self._apply_msg_queue.put(('progress', pct)),
-                    log_callback=lambda msg: self._apply_msg_queue.put(('log', msg)),
+                    progress_callback=lambda pct: msg_queue.put(('progress', pct)),
+                    log_callback=lambda msg: msg_queue.put(('log', msg)),
                     bak_dir=self._bak_dir,
                 )
             except Exception as e:
@@ -1361,9 +1585,10 @@ class MainWindow(QMainWindow):
                 debug_log(f"应用修改子线程异常: {e}")
                 debug_log(traceback.format_exc())
                 success = False
-            self._apply_msg_queue.put(('done', success))
+            msg_queue.put(('done', success))
 
-        self._apply_thread = threading.Thread(target=worker, daemon=True)
+        # 非 daemon：确保万一进程退出时解释器也会等写包线程完成，不会在 wb 写一半强杀
+        self._apply_thread = threading.Thread(target=worker, daemon=False)
         self._apply_thread.start()
 
         self._apply_poll_timer = QTimer(self)
@@ -1385,6 +1610,8 @@ class MainWindow(QMainWindow):
                 self.search_log.appendPlainText(payload)
             elif kind == 'done':
                 self._apply_poll_timer.stop()
+                self._apply_poll_timer.deleteLater()
+                self._apply_poll_timer = None
                 self._on_apply_done(payload)
                 return
 
@@ -1403,37 +1630,113 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, t('error'), t('msg_apply_error'))
             self.status_label.setText(t('status_apply_failed'))
             self.progress_bar.setValue(0)
-        self.btn_next_step.setEnabled(True)
+        self._apply_thread = None
         self._update_next_button()
         self.btn_import_card.setEnabled(self._card_result is not None)
         self.btn_import_avatar.setEnabled(self._avatar_result is not None)
-        self._apply_thread = None
+        self.btn_crop_ok.setEnabled(
+            self.crop_widget.has_image() and self._current_edit_type in ('card', 'avatar')
+        )
+        self.btn_restore.setEnabled(True)
+        self.btn_browse.setEnabled(True)
+        self.btn_settings.setEnabled(True)
+        self.btn_scan.setEnabled(True)
+        self.btn_search.setEnabled(bool(self._pkg_files) and not self._is_search_running())
         debug_log("_on_apply_done: 槽函数结束")
 
     def _restore_backup(self):
-        restored = pkg_ops.restore_backup(
-            self._bak_dir, self._config_path,
-            self.game_path_edit.text().strip(),
-            log_callback=lambda msg: self.search_log.appendPlainText(msg),
-        )
-        if restored == 0:
-            QMessageBox.information(self, t('tip'), t('msg_no_backup'))
-        else:
-            self.status_label.setText(t('status_restored').format(restored))
-            QMessageBox.information(self, t('tip'),
-                t('msg_restore_done').format(restored))
+        if self._warn_if_applying():
+            return
+        game_path = self.game_path_edit.text().strip()
+        try:
+            res = pkg_ops.restore_backup(
+                self._bak_dir, self._config_path, game_path,
+                log_callback=lambda msg: self.search_log.appendPlainText(msg),
+                force=False,
+            )
+            if res['skipped']:
+                names_preview = "\n".join(f"- {n} ({r})" for n, r in res['skipped'][:5])
+                reply = QMessageBox.question(
+                    self, t('tip'),
+                    t('msg_restore_skipped_confirm').format(len(res['skipped']), names_preview),
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+                )
+                if reply == QMessageBox.Yes:
+                    res2 = pkg_ops.restore_backup(
+                        self._bak_dir, self._config_path, game_path,
+                        log_callback=lambda msg: self.search_log.appendPlainText(msg),
+                        force=True,
+                    )
+                    res['restored'] += res2['restored']
+                    res['failed'].extend(res2['failed'])
+                    res['skipped'] = res2['skipped']
+
+            if res['failed'] or res['skipped']:
+                pending = res['failed'] + res['skipped']
+                detail = "\n".join(f"- {n}: {r}" for n, r in pending[:8])
+                QMessageBox.warning(self, t('tip'),
+                    t('msg_restore_partial_fail').format(res['restored'], len(pending), detail))
+            elif res['restored'] > 0:
+                self.status_label.setText(t('status_restored').format(res['restored']))
+                QMessageBox.information(self, t('tip'),
+                    t('msg_restore_done').format(res['restored']))
+            else:
+                QMessageBox.information(self, t('tip'), t('msg_no_backup'))
             self._save_config()
+        except Exception as e:
+            debug_log(f"还原备份异常: {e}")
+            QMessageBox.warning(self, t('error'), f"{type(e).__name__}: {e}")
 
     def _cleanup_on_exit(self):
-        pkg_ops.cleanup_on_exit(
-            self._bak_dir, self._cache_dir,
-            self._config_path, self.game_path_edit.text().strip(),
-        )
+        """退出清理（幂等）：返回 (restored_count, unresolved_list)，备份失败保留"""
+        if self._cleanup_done:
+            return self._cleanup_result
+        try:
+            result = pkg_ops.cleanup_on_exit(
+                self._bak_dir, self._cache_dir,
+                self._config_path, self.game_path_edit.text().strip(),
+                log_callback=lambda msg: self.search_log.appendPlainText(msg),
+            )
+        except Exception as e:
+            debug_log(f"退出清理异常（已兜底）: {e}")
+            result = (0, [('-', 'failed', str(e))])
+        self._cleanup_result = result
+        self._cleanup_done = True
+        return result
+
+    def _on_about_to_quit(self):
+        """非 closeEvent 退出路径（如外部 quit）的兜底清理"""
+        if self._cleanup_done:
+            return
+        if self._is_applying():
+            return
+        try:
+            self._cleanup_on_exit()
+        except Exception as e:
+            debug_log(f"aboutToQuit 兜底清理异常: {e}")
 
     # ==================== 设置窗口 ====================
 
+    def _open_data_dir(self):
+        """在文件资源管理器中打开用户数据目录（配置、备份、日志所在位置）"""
+        path = user_data_dir()
+        debug_log(f"打开数据目录: {path}")
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
+            debug_log(f"打开数据目录失败: {path}")
+            QMessageBox.warning(self, t('tip'), t('msg_data_dir_open_fail').format(path))
+
+    def show_migration_notice(self, items):
+        """启动时静默迁移完成后的轻提示（状态栏 + 日志区，不打断用户）"""
+        names = '、'.join(items)
+        text = t('msg_data_migrated').format(names)
+        self.status_label.setText(text)
+        self.search_log.appendPlainText(text)
+        debug_log(f"迁移完成提示: {names}")
+
     def _show_settings_dialog(self):
         """显示设置对话框"""
+        if self._warn_if_applying():
+            return
         from .constants import IMAGE_ABOUT
         from .i18n import get_language, set_language, SUPPORTED_LANGUAGES
         from .info_dialogs import show_about_dialog
@@ -1477,6 +1780,20 @@ class MainWindow(QMainWindow):
         other_layout.addWidget(confirm_exit_check)
         layout.addWidget(other_group)
 
+        # 数据目录（配置、备份、日志所在位置）
+        data_group = QGroupBox(t('settings_data_dir'))
+        data_layout = QVBoxLayout(data_group)
+        data_path_label = QLabel(user_data_dir())
+        data_path_label.setStyleSheet("color: #7f8c8d; font-size: 11px;")
+        data_path_label.setWordWrap(True)
+        data_path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        data_layout.addWidget(data_path_label)
+        btn_open_data = QPushButton(t('settings_open_data_dir'))
+        btn_open_data.setStyleSheet(_btn_style("#3498db", "#2980b9", padding="6px 16px"))
+        btn_open_data.clicked.connect(self._open_data_dir)
+        data_layout.addWidget(btn_open_data)
+        layout.addWidget(data_group)
+
         # 关于按钮
         about_layout = QHBoxLayout()
         about_layout.addStretch()
@@ -1507,15 +1824,21 @@ class MainWindow(QMainWindow):
         saved = [False]
 
         def _save_and_restart():
+            if self._warn_if_applying():
+                return
             new_lang = lang_combo.currentData()
             new_debug = debug_check.isChecked()
             new_confirm_exit = confirm_exit_check.isChecked()
             config = {}
+            read_ok = True
             try:
                 if os.path.exists(self._config_path):
                     with open(self._config_path, 'r', encoding='utf-8') as f:
                         config = json.load(f)
+                    if not isinstance(config, dict):
+                        config = {}
             except Exception as e:
+                read_ok = False
                 debug_log(f"读取配置用于设置合并失败: {e}")
             lang_changed = (new_lang != current_lang)
             debug_changed = (new_debug != is_debug_enabled())
@@ -1523,11 +1846,12 @@ class MainWindow(QMainWindow):
             config['language'] = new_lang
             config['debug'] = new_debug
             config['confirm_on_exit'] = new_confirm_exit
+            if not read_ok and os.path.exists(self._config_path):
+                QMessageBox.critical(dlg, t('error'), f"config.json 读取失败，未保存设置以避免覆盖原有配置:\n{self._config_path}")
+                return
             try:
-                with open(self._config_path, 'w', encoding='utf-8') as f:
-                    json.dump(config, f, indent=2, ensure_ascii=False)
+                _write_json_atomic(self._config_path, config)
                 saved[0] = True
-                # 立即更新运行时开关，无需重启即可生效
                 self._confirm_on_exit = new_confirm_exit
             except Exception as e:
                 QMessageBox.critical(dlg, t('error'), str(e))
@@ -1540,25 +1864,20 @@ class MainWindow(QMainWindow):
                     QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes
                 )
                 if reply == QMessageBox.Yes:
-                    dlg.accept()
-                    # 重启程序
-                    # PyInstaller ONEFILE 模式下,父进程通过 _MEIPASS/_PYI* 环境变量记录解压目录,
-                    # 子进程若继承该变量会复用父进程临时目录,而父进程退出时会清理该目录,
-                    # 导致子进程读取文件(如 UnityPy\resources\lzma.tpk)时 FileNotFoundError。
-                    # 必须清除所有 _MEI* 和 _PYI* 环境变量,强制子进程重新解压。
-                    # 同时使用 close_fds=True 和 CREATE_NEW_PROCESS_GROUP 确保进程独立。
-                    import subprocess
+                    # 走 self.close() 触发完整 closeEvent（写包守卫 + 备份还原 + 保存几何），
+                    # 清理全部完成后再启动新进程；绝不使用 QApplication.quit() 绕过清理。
+                    if getattr(sys, 'frozen', False):
+                        args = [sys.executable] + sys.argv[1:]
+                    else:
+                        args = [sys.executable, os.path.abspath(sys.argv[0])] + sys.argv[1:]
                     env = os.environ.copy()
                     for k in list(env.keys()):
                         if k.startswith('_MEI') or k.startswith('_PYI'):
                             del env[k]
-                    subprocess.Popen(
-                        [sys.executable] + sys.argv[1:],
-                        env=env,
-                        close_fds=True,
-                        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP
-                    )
-                    QApplication.quit()
+                    self._restart_cmd = (args, env)
+                    dlg.accept()
+                    if not self.close():
+                        self._restart_cmd = None
                 else:
                     dlg.accept()
             elif debug_changed:
@@ -1596,29 +1915,55 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         # 应用修改进行中禁止退出：避免退出清理与写包线程竞态写坏游戏文件
-        if self._apply_thread is not None and self._apply_thread.is_alive():
+        if self._is_applying():
             QMessageBox.warning(self, t('tip'), t('msg_exit_while_applying'))
             event.ignore()
             return
-        # 根据设置决定是否弹出退出确认对话框
-        if self._confirm_on_exit:
+        # 根据设置决定是否弹出退出确认对话框（设置页触发的重启不再二次确认）
+        if self._confirm_on_exit and not self._restart_cmd:
             ret = QMessageBox.question(self, t('msg_confirm_exit_title'),
                 t('msg_confirm_exit'),
                 QMessageBox.Yes | QMessageBox.No)
             if ret != QMessageBox.Yes:
+                self._restart_cmd = None
                 event.ignore()
                 return
-        # 保存窗口大小和位置到配置文件
-        # 最大化时 normalGeometry() 返回还原后的常规尺寸，并额外记录最大化状态，
-        # 避免下次启动变成"准全屏大小的普通窗口"
         try:
             was_maximized = self.isMaximized()
             geo = self.normalGeometry()
             self._save_window_geometry(geo.x(), geo.y(), geo.width(), geo.height(), was_maximized)
         except Exception as e:
             debug_log(f"保存窗口位置失败: {e}")
-        self._cleanup_on_exit()
+
+        # 备份还原：任何异常均兜底捕获，未还原成功的备份保留不删
+        _restored, unresolved = self._cleanup_on_exit()
         event.accept()
+
+        if unresolved:
+            names = "\n".join(f"- {n}: {r}" for n, _s, r in unresolved[:8])
+            debug_log(f"退出时有未解决备份: {unresolved}")
+            try:
+                QMessageBox.warning(self, t('tip'),
+                    t('msg_exit_unrestored').format(len(unresolved), f"{self._bak_dir}\n{names}"))
+            except Exception:
+                pass
+
+        if self._restart_cmd:
+            args, env = self._restart_cmd
+            self._restart_cmd = None
+            try:
+                import subprocess
+                subprocess.Popen(
+                    args,
+                    env=env,
+                    cwd=program_dir(),
+                    close_fds=True,
+                    creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if HAS_WIN32 else 0,
+                )
+            except Exception as e:
+                debug_log(f"重启进程启动失败: {e}")
+        # 清理与新进程启动（如有）均已完成，主动退出事件循环，避免残留非模态子窗口阻止进程退出
+        QApplication.quit()
 
     def _save_window_geometry(self, x, y, w, h, maximized=False):
         """将窗口位置和大小写入 config.json 的 window_geometry 字段，同时记录最大化状态"""
@@ -1627,10 +1972,11 @@ class MainWindow(QMainWindow):
             if os.path.exists(self._config_path):
                 with open(self._config_path, 'r', encoding='utf-8') as f:
                     config = json.load(f)
+                if not isinstance(config, dict):
+                    return
             config['window_geometry'] = [x, y, w, h]
             config['window_maximized'] = bool(maximized)
-            with open(self._config_path, 'w', encoding='utf-8') as f:
-                json.dump(config, f, indent=2, ensure_ascii=False)
+            _write_json_atomic(self._config_path, config)
             debug_log(f"窗口位置已保存: x={x}, y={y}, w={w}, h={h}")
         except Exception as e:
             debug_log(f"保存窗口位置异常: {e}")
