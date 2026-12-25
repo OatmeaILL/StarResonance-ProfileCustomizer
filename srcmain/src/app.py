@@ -211,12 +211,6 @@ def run():
     load_language_from_config(config_path)
     debug_log(f"加载语言配置: language={get_language()}")
 
-    try:
-        from . import unity
-        debug_log("UnityPy 预热完成（主线程初始化）")
-    except Exception as e:
-        debug_log(f"UnityPy 预热失败: {e}")
-
     if HAS_WIN32:
         try:
             ctypes.windll.shcore.SetProcessDpiAwareness(2)

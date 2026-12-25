@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import json
+import time
 import threading
 import queue
 
@@ -15,9 +16,10 @@ from PyQt5.QtWidgets import (
     QGroupBox, QLineEdit, QAbstractItemView,
     QPlainTextEdit, QSlider, QSpinBox, QRadioButton, QButtonGroup,
     QSizePolicy, QTextBrowser, QDialog, QFrame,
-    QComboBox, QCheckBox
+    QComboBox, QCheckBox, QInputDialog, QGridLayout,
+    QTextEdit, QAbstractSpinBox
 )
-from PyQt5.QtCore import Qt, QThread, pyqtSignal, QRect, QPoint, QTimer, QUrl
+from PyQt5.QtCore import Qt, QThread, pyqtSignal, QRect, QPoint, QTimer, QUrl, QEvent
 from PyQt5.QtGui import (
     QFont, QColor, QPixmap, QImage, QPainter, QPen, QTextCursor, QIcon,
     QDesktopServices
@@ -35,7 +37,7 @@ from .win32_tools import (
     find_game_window, set_game_window_resolution, is_game_running,
     user32, HAS_WIN32, WindowCapture,
 )
-from .unity import PkgFile
+from .unity import PkgFile, preload_unitypy
 from .pkg_ops import PkgSearchThread, apply_changes
 from .image_crop import (
     ImageCropWidget, ClickableLabel,
@@ -47,6 +49,7 @@ from .i18n import (
     t, get_card_steps, get_avatar_steps, get_language,
 )
 from . import pkg_ops
+from . import presets as preset_store
 
 
 def _btn_style(bg, hover, padding="6px 12px", font_size=None, pressed=None, disabled=False):
@@ -70,6 +73,10 @@ _ADJ_BTN_STYLE = (
     "QPushButton:hover { background-color: #666; }"
 )
 
+_THUMB_DEFAULT_QSS = "border: 1px solid #555; background: #333;"
+_THUMB_HOVER_QSS = "border: 1px solid #16a085; background: #333;"
+_CTRL_PANEL_MAX_WIDTH = 360
+
 
 def _write_json_atomic(path, data):
     """原子写入 JSON：先写同目录临时文件并 fsync，再 os.replace，避免中断留下半截配置"""
@@ -89,6 +96,15 @@ def _write_json_atomic(path, data):
                 pass
 
 
+class _PresetComboBox(QComboBox):
+    """预设下拉框：额外发出 popup_hidden 信号，便于退出悬停预览。"""
+    popup_hidden = pyqtSignal()
+
+    def hidePopup(self):
+        super().hidePopup()
+        self.popup_hidden.emit()
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -101,6 +117,12 @@ class MainWindow(QMainWindow):
         self.resize(800, 600)
 
         self._pkg_files = []
+        self._presets = []
+        self._edit_tab_index = 1
+        self._preset_hover_active = False
+        self._preset_hover_row = -1
+        self._preset_thumb_cache = {}
+        self._current_source_path = ''
         # 持久化数据放用户目录，裁剪缓存放系统临时目录
         data_dir = user_data_dir()
         self._config_path = os.path.join(data_dir, 'config.json')
@@ -113,6 +135,7 @@ class MainWindow(QMainWindow):
         self._apply_msg_queue = None
         self._apply_poll_timer = None
         self._preview_dialog = None
+        self._color_preview_dialog = None
         self._restart_cmd = None
         self._cleanup_done = False
         self._cleanup_result = (0, [])
@@ -145,6 +168,9 @@ class MainWindow(QMainWindow):
 
         self._setup_ui()
         debug_log("UI初始化完成")
+        # 应用级事件过滤器：编辑页的方向键统一用于微调蓝色选框（焦点在滑块/按钮上时也生效）
+        QApplication.instance().installEventFilter(self)
+        self._refresh_preset_combo()
         self._load_config()
 
         self._game_check_timer = QTimer(self)
@@ -217,26 +243,23 @@ class MainWindow(QMainWindow):
         self.btn_browse.clicked.connect(self._browse_game_path)
         top_layout.addWidget(self.btn_browse)
 
+        # 顶部功能按钮宽度按当前语言文本自适应（固定宽度会在英文/日文下截断文字）
         self.btn_restore = QPushButton(t('btn_restore'))
-        self.btn_restore.setFixedWidth(70)
         self.btn_restore.setStyleSheet(_btn_style("#e74c3c", "#c0392b", font_size="13px", pressed="#a93226"))
         self.btn_restore.clicked.connect(self._restore_backup)
         top_layout.addWidget(self.btn_restore)
 
         btn_tutorial = QPushButton(t('btn_tutorial'))
-        btn_tutorial.setFixedWidth(70)
         btn_tutorial.setStyleSheet(_btn_style("#3498db", "#2980b9", padding="6px 12px"))
         btn_tutorial.clicked.connect(lambda: show_tutorial_dialog(self))
         top_layout.addWidget(btn_tutorial)
 
         btn_faq = QPushButton(t('btn_faq'))
-        btn_faq.setFixedWidth(70)
         btn_faq.setStyleSheet(_btn_style("#e67e22", "#d35400", padding="6px 12px"))
         btn_faq.clicked.connect(lambda: show_faq_dialog(self))
         top_layout.addWidget(btn_faq)
 
         self.btn_settings = QPushButton(t('btn_settings'))
-        self.btn_settings.setFixedWidth(70)
         self.btn_settings.setStyleSheet(_btn_style("#9b59b6", "#8e44ad", padding="6px 12px"))
         self.btn_settings.clicked.connect(self._show_settings_dialog)
         top_layout.addWidget(self.btn_settings)
@@ -385,18 +408,23 @@ class MainWindow(QMainWindow):
         tab = QWidget()
         layout = QVBoxLayout(tab)
 
-        import_layout = QHBoxLayout()
+        # 第一行左半：导入/复位/色调对齐，末尾“效果预览”的右边界与下方编辑器对齐
+        import_row_left = QHBoxLayout()
+        import_row_left.setContentsMargins(0, 0, 0, 0)
+        import_row_left.setSpacing(6)
         self.btn_import_card = QPushButton(t('btn_import_card'))
+        self.btn_import_card.setToolTip(t('btn_import_card_tip'))
         self.btn_import_card.setEnabled(False)
         self.btn_import_card.setStyleSheet(_btn_style("#3498db", "#2980b9", padding="8px", font_size="13px", disabled=True))
         self.btn_import_card.clicked.connect(self._import_card_image)
-        import_layout.addWidget(self.btn_import_card)
+        import_row_left.addWidget(self.btn_import_card)
 
         self.btn_import_avatar = QPushButton(t('btn_import_avatar'))
+        self.btn_import_avatar.setToolTip(t('btn_import_avatar_tip'))
         self.btn_import_avatar.setEnabled(False)
         self.btn_import_avatar.setStyleSheet(_btn_style("#9b59b6", "#8e44ad", padding="8px", font_size="13px", disabled=True))
         self.btn_import_avatar.clicked.connect(self._import_avatar_image)
-        import_layout.addWidget(self.btn_import_avatar)
+        import_row_left.addWidget(self.btn_import_avatar)
 
         small_btn_style = (
             "QPushButton { background-color: #555; color: white; font-weight: bold; "
@@ -406,19 +434,86 @@ class MainWindow(QMainWindow):
         self.btn_reset_pos = QPushButton(t('btn_reset_pos'))
         self.btn_reset_pos.setStyleSheet(small_btn_style)
         self.btn_reset_pos.clicked.connect(self._reset_position)
-        import_layout.addWidget(self.btn_reset_pos)
+        import_row_left.addWidget(self.btn_reset_pos)
 
         self.btn_reset_img = QPushButton(t('btn_reset_img'))
         self.btn_reset_img.setStyleSheet(small_btn_style)
         self.btn_reset_img.clicked.connect(self._reset_adjustments)
-        import_layout.addWidget(self.btn_reset_img)
+        import_row_left.addWidget(self.btn_reset_img)
 
-        import_layout.addStretch()
-        layout.addLayout(import_layout)
+        # 对齐游戏内色调：写包前是否对图片做反向色彩补偿（取消勾选则写入原图，便于对比）
+        self.color_comp_check = QCheckBox(t('edit_color_comp_hint'))
+        self.color_comp_check.setToolTip(t('edit_color_comp_tip'))
+        self.color_comp_check.setChecked(True)
+        self.color_comp_check.toggled.connect(self._on_color_comp_toggled)
+        import_row_left.addWidget(self.color_comp_check)
 
-        edit_layout = QHBoxLayout()
+        # 效果预览：紧贴“对齐游戏内色调”勾选框，右侧余量留在行末
+        self.btn_ingame_preview = QPushButton(t('btn_ingame_preview'))
+        self.btn_ingame_preview.setToolTip(t('btn_ingame_preview_tip'))
+        self.btn_ingame_preview.setCursor(Qt.PointingHandCursor)
+        self.btn_ingame_preview.setStyleSheet(_btn_style("#16a085", "#138d75", padding="5px 10px", font_size="12px"))
+        self.btn_ingame_preview.clicked.connect(self._open_color_preview)
+        import_row_left.addWidget(self.btn_ingame_preview)
+        import_row_left.addStretch(1)
+
+        # 第一行右半：保存为预设，右边界与下方控制面板（删除预设）对齐
+        import_row_right = QHBoxLayout()
+        import_row_right.setContentsMargins(0, 0, 0, 0)
+        import_row_right.setSpacing(6)
+        import_row_right.addStretch(1)
+        self.btn_preset_save = QPushButton(t('preset_save'))
+        self.btn_preset_save.setToolTip(t('preset_save_tip'))
+        self.btn_preset_save.setStyleSheet(_btn_style("#27ae60", "#219a52", padding="5px 10px", font_size="12px"))
+        self.btn_preset_save.clicked.connect(self._on_save_preset)
+        import_row_right.addWidget(self.btn_preset_save)
+
+        # 第二行：左半与下方编辑器同宽（预设下拉 + 载入），右半与保存按钮同宽（删除）
+        preset_left = QWidget()
+        pl = QHBoxLayout(preset_left)
+        pl.setContentsMargins(0, 0, 0, 0)
+        pl.setSpacing(6)
+        lbl_preset = QLabel(t('preset_label'))
+        lbl_preset.setStyleSheet("font-weight: bold;")
+        pl.addWidget(lbl_preset)
+        self.preset_combo = _PresetComboBox()
+        self.preset_combo.setMinimumWidth(120)
+        self.preset_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.preset_combo.setToolTip(t('preset_combo_tip').format(preset_store.presets_dir()))
+        self.preset_combo.currentIndexChanged.connect(self._update_preset_buttons)
+        self.preset_combo.popup_hidden.connect(self._clear_preset_hover)
+        pl.addWidget(self.preset_combo, 1)
+        self.btn_preset_load = QPushButton(t('preset_load'))
+        self.btn_preset_load.setToolTip(t('preset_load_tip'))
+        self.btn_preset_load.setStyleSheet(_btn_style("#2980b9", "#1f618d", padding="5px 10px", font_size="12px", disabled=True))
+        self.btn_preset_load.clicked.connect(self._on_load_preset)
+        pl.addWidget(self.btn_preset_load)
+
+        preset_right = QWidget()
+        preset_right.setMaximumWidth(_CTRL_PANEL_MAX_WIDTH)
+        pr = QHBoxLayout(preset_right)
+        pr.setContentsMargins(0, 0, 0, 0)
+        pr.setSpacing(6)
+        pr.addStretch(1)
+        self.btn_preset_delete = QPushButton(t('preset_delete'))
+        self.btn_preset_delete.setToolTip(t('preset_delete_tip'))
+        self.btn_preset_delete.setStyleSheet(_btn_style("#7f8c8d", "#606f70", padding="5px 10px", font_size="12px", disabled=True))
+        self.btn_preset_delete.clicked.connect(self._on_delete_preset)
+        pr.addWidget(self.btn_preset_delete)
+
+        # 预设下拉列表悬停预览事件过滤
+        self._preset_view = self.preset_combo.view()
+        self._preset_view.setMouseTracking(True)
+        self._preset_view.viewport().setMouseTracking(True)
+        self._preset_view.setAttribute(Qt.WA_Hover, True)
+        self._preset_view.installEventFilter(self)
+        self._preset_view.viewport().installEventFilter(self)
+
         left_panel = QVBoxLayout()
+        left_panel.setContentsMargins(0, 0, 0, 0)
+        left_panel.setSpacing(6)
         self.crop_widget = ImageCropWidget(CARD_WIDTH, CARD_HEIGHT)
+        self.crop_widget.setToolTip(t('crop_keyboard_tip'))
         self.crop_widget._zoom_callback = self._on_crop_zoom_changed
         self.crop_widget._preview_callback = self._update_preview
         left_panel.addWidget(self.crop_widget, 1)
@@ -437,8 +532,6 @@ class MainWindow(QMainWindow):
         self.tip_label = QLabel(t('tip_must_enter_guild'))
         self.tip_label.setAlignment(Qt.AlignCenter)
         left_panel.addWidget(self.tip_label)
-
-        edit_layout.addLayout(left_panel, 3)
 
         ctrl_panel = QVBoxLayout()
         self.edit_type_label = QLabel(t('edit_type_none'))
@@ -491,7 +584,7 @@ class MainWindow(QMainWindow):
         self.thumb_label.setAlignment(Qt.AlignCenter)
         self.thumb_label.setMinimumSize(THUMB_MIN_SIZE, THUMB_MIN_SIZE)
         self.thumb_label.setMaximumSize(THUMB_MAX_SIZE, THUMB_MAX_SIZE)
-        self.thumb_label.setStyleSheet("border: 1px solid #555; background: #333;")
+        self.thumb_label.setStyleSheet(_THUMB_DEFAULT_QSS)
         self.thumb_label.setToolTip(t('tooltip_click_preview'))
         self.thumb_label.setCursor(Qt.PointingHandCursor)
         self.thumb_label.clicked.connect(self._show_preview_dialog)
@@ -501,12 +594,37 @@ class MainWindow(QMainWindow):
         # 控制面板限宽：最大化时不再无限拉伸滑块和按钮，多余空间留给裁剪区
         ctrl_widget = QWidget()
         ctrl_widget.setLayout(ctrl_panel)
-        ctrl_widget.setMaximumWidth(360)
-        edit_layout.addWidget(ctrl_widget, 1)
-        layout.addLayout(edit_layout, 1)
+        ctrl_widget.setMaximumWidth(_CTRL_PANEL_MAX_WIDTH)
+
+        # 用两列网格统一行1/行2/编辑区的列宽：左列=编辑器宽度，右列=控制面板/操作按钮宽度
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(6)
+        grid.setVerticalSpacing(6)
+        grid.addLayout(import_row_left, 0, 0)
+        grid.addLayout(import_row_right, 0, 1)
+        grid.addWidget(preset_left, 1, 0)
+        grid.addWidget(preset_right, 1, 1)
+        grid.addLayout(left_panel, 2, 0)
+        grid.addWidget(ctrl_widget, 2, 1)
+        grid.setColumnStretch(0, 3)
+        grid.setColumnStretch(1, 1)
+        grid.setRowStretch(2, 1)
+        layout.addLayout(grid, 1)
 
         self.tabs.addTab(tab, t('tab_edit'))
+        self._edit_tab_index = self.tabs.indexOf(tab)
         self._current_edit_type = None
+        self._sync_preset_action_widths()
+
+    def _sync_preset_action_widths(self):
+        """让“保存为预设”和“删除预设”两个按钮宽度一致（取两者文本需求较大值）。"""
+        try:
+            w = max(self.btn_preset_save.sizeHint().width(), self.btn_preset_delete.sizeHint().width())
+            self.btn_preset_save.setFixedWidth(w)
+            self.btn_preset_delete.setFixedWidth(w)
+        except Exception as e:
+            debug_log(f"同步预设按钮宽度失败: {e}")
 
     def _setup_apply_tab(self):
         tab = QWidget()
@@ -800,6 +918,14 @@ class MainWindow(QMainWindow):
                 self._update_assigned_label()
                 # 开关类配置先独立读取，避免几何数据异常连带重置用户设置
                 self._confirm_on_exit = bool(config.get('confirm_on_exit', True))
+                # 游戏内色彩补偿开关（编辑页勾选框，默认开启）
+                from . import color_comp
+                comp_enabled = bool(config.get('color_compensation', True))
+                color_comp.set_enabled(comp_enabled)
+                self.color_comp_check.blockSignals(True)
+                self.color_comp_check.setChecked(comp_enabled)
+                self.color_comp_check.blockSignals(False)
+                debug_log(f"  color_compensation={comp_enabled}")
                 # 恢复上次窗口大小和位置
                 try:
                     geometry = config.get('window_geometry')
@@ -829,6 +955,409 @@ class MainWindow(QMainWindow):
             debug_log(f"加载配置异常: {e}")
             self._confirm_on_exit = True
 
+    def _on_color_comp_toggled(self, checked):
+        """编辑页“对齐游戏内色调”勾选变化：立即生效并持久化到配置。"""
+        from . import color_comp
+        color_comp.set_enabled(checked)
+        debug_log(f"游戏内色彩补偿开关: {'开启' if checked else '关闭'}")
+        if self._color_preview_dialog is not None:
+            try:
+                self._color_preview_dialog.set_compensate(checked)
+            except RuntimeError:
+                self._color_preview_dialog = None
+        self._save_config()
+
+    def _on_color_preview_destroyed(self, dlg=None):
+        # 若期间已新建了对话框，旧对话框的销毁信号不要误清空新引用
+        if dlg is not None and self._color_preview_dialog is not None and self._color_preview_dialog is not dlg:
+            return
+        self._color_preview_dialog = None
+
+    def _resolve_preview_source(self, mode):
+        """获取指定类型的预览源图：编辑器当前裁剪图优先，其次已保存的缓存图。"""
+        if self._current_edit_type == mode and self.crop_widget.has_image():
+            try:
+                im = self.crop_widget.get_cropped_image()
+                if im is not None:
+                    return im
+            except Exception as e:
+                debug_log(f"预览游戏内结果: 获取当前裁剪图失败: {e}")
+        path = self._card_cache_path if mode == 'card' else self._avatar_cache_path
+        if not path:
+            fname = "card_custom.png" if mode == 'card' else "avatar_custom.png"
+            path = os.path.join(self._cache_dir, fname)
+        if not os.path.exists(path):
+            return None
+        try:
+            with Image.open(path) as im:
+                im.load()
+                return im.convert("RGB")
+        except Exception as e:
+            debug_log(f"预览游戏内结果: 读取缓存失败 {path}: {e}")
+            return None
+
+    def _open_color_preview(self):
+        """打开「预览游戏内结果」：优先使用编辑器当前裁剪图，否则回退到已保存的缓存图。"""
+        if self._warn_if_applying():
+            return
+        source = None
+        mode = None
+        order = []
+        if self._current_edit_type in ('card', 'avatar'):
+            order.append(self._current_edit_type)
+        order += [x for x in ('card', 'avatar') if x not in order]
+        for cand in order:
+            source = self._resolve_preview_source(cand)
+            if source is not None:
+                mode = cand
+                break
+        if source is None:
+            QMessageBox.information(self, t('tip'), t('ingame_no_image'))
+            return
+        from .color_preview_dialog import ColorPreviewDialog
+        if self._color_preview_dialog is not None:
+            try:
+                if self._color_preview_dialog.isVisible():
+                    self._color_preview_dialog.set_source(source, mode)
+                    self._color_preview_dialog.show()
+                    self._color_preview_dialog.raise_()
+                    self._color_preview_dialog.activateWindow()
+                    return
+                # 已关闭但延迟销毁尚未完成：丢弃旧引用，重新创建
+                self._color_preview_dialog = None
+            except RuntimeError:
+                self._color_preview_dialog = None
+        dlg = ColorPreviewDialog(self, source, mode,
+                                 source_provider=self._resolve_preview_source,
+                                 initial_compensate=self.color_comp_check.isChecked())
+        # destroyed 信号自带的参数是析构时的临时包装，用闭包捕获原对象以便正确比对
+        dlg.destroyed.connect(lambda *_args, _d=dlg: self._on_color_preview_destroyed(_d))
+        self._color_preview_dialog = dlg
+        dlg.show()
+
+    # ==================== 预设管理 ====================
+
+    def _refresh_preset_combo(self, select_id=None):
+        """重新读取预设列表并刷新下拉框（首项为“不选择预设”占位）。"""
+        self._preset_thumb_cache.clear()
+        self._clear_preset_hover()
+        prev_id = select_id
+        if prev_id is None:
+            try:
+                prev_id = self.preset_combo.currentData()
+            except Exception:
+                prev_id = None
+        try:
+            self._presets = preset_store.list_presets()
+        except Exception as e:
+            debug_log(f"读取预设列表失败: {e}")
+            self._presets = []
+        self.preset_combo.blockSignals(True)
+        self.preset_combo.clear()
+        if not self._presets:
+            self.preset_combo.addItem(t('preset_none'), None)
+            self.preset_combo.setEnabled(False)
+        else:
+            self.preset_combo.addItem(t('preset_placeholder'), None)
+            select_idx = 0
+            for i, rec in enumerate(self._presets, start=1):
+                type_name = t('workflow_card') if rec.get('type') == 'card' else t('workflow_avatar')
+                self.preset_combo.addItem(t('preset_item_format').format(type_name, rec.get('name', '')), rec.get('id'))
+                if rec.get('id') == prev_id:
+                    select_idx = i
+            self.preset_combo.setCurrentIndex(select_idx)
+            self.preset_combo.setEnabled(True)
+        self.preset_combo.blockSignals(False)
+        self._update_preset_buttons()
+
+    def _update_preset_buttons(self, *_args):
+        has = self._selected_preset() is not None
+        self.btn_preset_load.setEnabled(has)
+        self.btn_preset_delete.setEnabled(has)
+
+    def _selected_preset(self):
+        try:
+            pid = self.preset_combo.currentData()
+        except Exception:
+            pid = None
+        if not pid:
+            return None
+        for rec in self._presets:
+            if rec.get('id') == pid:
+                return rec
+        return None
+
+    def _select_preset_by_id(self, pid):
+        if not pid:
+            self._clear_preset_selection()
+            return
+        for i in range(self.preset_combo.count()):
+            if self.preset_combo.itemData(i) == pid:
+                self.preset_combo.blockSignals(True)
+                self.preset_combo.setCurrentIndex(i)
+                self.preset_combo.blockSignals(False)
+                break
+        self._update_preset_buttons()
+
+    def _clear_preset_selection(self):
+        self.preset_combo.blockSignals(True)
+        if self.preset_combo.count() > 0:
+            self.preset_combo.setCurrentIndex(0)
+        self.preset_combo.blockSignals(False)
+        self._update_preset_buttons()
+
+    def _clear_preset_status(self):
+        txt = self.status_label.text()
+        for key in ('preset_loaded', 'preset_saved', 'preset_deleted'):
+            prefix = t(key).split('{}')[0]
+            if prefix and txt.startswith(prefix):
+                self.status_label.setText('')
+                return
+
+    # ---------- 预设下拉悬停预览（右下角缩略图） ----------
+
+    def eventFilter(self, obj, event):
+        et = event.type()
+        # 编辑页：方向键统一用于微调蓝色选框位置（焦点在滑块/按钮上时也不改变缩放或跳焦点）
+        if et == QEvent.KeyPress and event.key() in (
+                Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down) and self._arrows_target_crop():
+            self.crop_widget.keyPressEvent(event)
+            return True
+        # 应用级过滤器：其余事件直接放行，仅保留预设下拉的悬停预览处理
+        if et not in (QEvent.MouseMove, QEvent.HoverMove, QEvent.Leave):
+            return super().eventFilter(obj, event)
+        view = getattr(self, '_preset_view', None)
+        if view is not None and (obj is view or obj is view.viewport()):
+            if et in (QEvent.MouseMove, QEvent.HoverMove):
+                pos = event.pos()
+                if obj is view:
+                    pos = view.viewport().mapFrom(view, pos)
+                idx = view.indexAt(pos)
+                self._hover_preset_row(idx.row() if idx.isValid() else -1)
+            elif et == QEvent.Leave:
+                self._clear_preset_hover()
+        return super().eventFilter(obj, event)
+
+    def _arrows_target_crop(self):
+        """方向键是否应作用于蓝色选框：仅编辑页、有图、焦点不在文本/下拉/spin 控件时。"""
+        try:
+            if not self.isActiveWindow():
+                return False
+            if self.tabs.currentIndex() != getattr(self, '_edit_tab_index', 1):
+                return False
+            if not self.crop_widget.has_image():
+                return False
+            view = getattr(self, '_preset_view', None)
+            if view is not None and view.isVisible():
+                return False
+            fw = QApplication.focusWidget()
+            if isinstance(fw, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox)):
+                return False
+            return True
+        except RuntimeError:
+            return False
+
+    def _hover_preset_row(self, row):
+        if row < 0:
+            self._clear_preset_hover()
+            return
+        try:
+            pid = self.preset_combo.itemData(row)
+        except Exception:
+            pid = None
+        if not pid:
+            self._clear_preset_hover()
+            return
+        if self._preset_hover_active and row == self._preset_hover_row:
+            return
+        rec = next((r for r in self._presets if r.get('id') == pid), None)
+        if rec is None:
+            self._clear_preset_hover()
+            return
+        pix = self._preset_thumb_cache.get(pid)
+        if pix is None or pix.isNull():
+            try:
+                pix = QPixmap(preset_store.preset_thumb_path(rec))
+            except Exception:
+                pix = QPixmap()
+            if pix.isNull():
+                self._clear_preset_hover()
+                return
+            self._preset_thumb_cache[pid] = pix
+        self._preset_hover_row = row
+        self._preset_hover_active = True
+        scaled = pix.scaled(self.thumb_label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        self.thumb_label.setPixmap(scaled)
+        self.thumb_label.setStyleSheet(_THUMB_HOVER_QSS)
+
+    def _clear_preset_hover(self):
+        if not self._preset_hover_active and self._preset_hover_row == -1:
+            return
+        self._preset_hover_active = False
+        self._preset_hover_row = -1
+        try:
+            self.thumb_label.setStyleSheet(_THUMB_DEFAULT_QSS)
+        except RuntimeError:
+            return
+        self._set_thumb_from_source(self._last_preview_source)
+
+    def _on_save_preset(self):
+        """把当前裁剪后的未调色图 + 四项调色参数保存为预设（不保存全分辨率原图）。"""
+        if self._warn_if_applying():
+            return
+        ptype = self._current_edit_type if self._current_edit_type in ('card', 'avatar') else None
+        source_img = None
+        preview_img = None
+        state = {}
+        if ptype and self.crop_widget.has_image():
+            try:
+                # 预设只保存“裁剪后、未调色”的目标尺寸图 + 四项调色参数，避免保存 8K 级原图
+                full_state = self.crop_widget.get_state()
+                state = {k: full_state.get(k, 0) for k in ('brightness', 'contrast', 'saturation', 'temperature')}
+                # 原图已是裁剪后的目标尺寸，载入时按整张图恢复，避免显示尺寸取整导致边缘偏差
+                state.update({'zoom': 1.0, 'offset': [0, 0], 'sel': [0.0, 0.0, 1.0, 1.0]})
+                source_img = self.crop_widget.get_cropped_image(apply_adjustments=False)
+                preview_img = self.crop_widget.apply_adjustments(source_img) if source_img is not None else None
+            except Exception as e:
+                debug_log(f"保存预设: 获取当前编辑状态失败: {e}")
+                source_img = None
+                preview_img = None
+                state = {}
+        if preview_img is None and ptype:
+            path = self._card_cache_path if ptype == 'card' else self._avatar_cache_path
+            if not path:
+                fname = "card_custom.png" if ptype == 'card' else "avatar_custom.png"
+                path = os.path.join(self._cache_dir, fname)
+            if os.path.exists(path):
+                try:
+                    with Image.open(path) as im:
+                        im.load()
+                        preview_img = im.copy()
+                    source_img = preview_img.copy()
+                    state = {}
+                except Exception as e:
+                    debug_log(f"保存预设: 读取缓存图失败 {path}: {e}")
+        if preview_img is None:
+            QMessageBox.information(self, t('tip'), t('preset_no_image'))
+            return
+        if source_img is None:
+            source_img = preview_img.copy()
+            state = {}
+        type_name = t('workflow_card') if ptype == 'card' else t('workflow_avatar')
+        default_name = f"{type_name} {time.strftime('%m-%d %H:%M')}"
+        name, ok = QInputDialog.getText(self, t('preset_name_title'), t('preset_name_label'), text=default_name)
+        if not ok:
+            return
+        name = (name or '').strip()
+        if not name:
+            QMessageBox.warning(self, t('tip'), t('preset_name_empty'))
+            return
+        if len(name) > 40:
+            name = name[:40]
+        existing = next(
+            (r for r in self._presets if r.get('type') == ptype and r.get('name') == name), None)
+        overwrite_id = None
+        if existing is not None:
+            ret = QMessageBox.question(self, t('tip'), t('preset_overwrite_confirm').format(name),
+                                       QMessageBox.Yes | QMessageBox.No)
+            if ret != QMessageBox.Yes:
+                return
+            overwrite_id = existing.get('id')
+        try:
+            rec = preset_store.save_preset(name, ptype, source_img, preview_img,
+                                           state=state, overwrite_id=overwrite_id)
+        except Exception as e:
+            debug_log(f"保存预设失败: {e}")
+            QMessageBox.critical(self, t('tip'), t('preset_save_failed').format(e))
+            return
+        self._refresh_preset_combo(select_id=rec.get('id'))
+        self.status_label.setText(t('preset_saved').format(name))
+        debug_log(f"预设已保存: {rec}")
+
+    def _on_load_preset(self):
+        """载入所选预设：恢复原图 + 调色/裁剪状态，并写入对应类型缓存。"""
+        if self._warn_if_applying():
+            return
+        rec = self._selected_preset()
+        if rec is None:
+            QMessageBox.information(self, t('tip'), t('preset_no_selection'))
+            return
+        ptype = rec.get('type')
+        target_w, target_h = (CARD_WIDTH, CARD_HEIGHT) if ptype == 'card' else (AVATAR_WIDTH, AVATAR_HEIGHT)
+        try:
+            thumb = preset_store.load_preset_thumb(rec)
+        except Exception as e:
+            debug_log(f"载入预设失败: {e}")
+            QMessageBox.warning(self, t('tip'), t('preset_load_failed').format(e))
+            return
+        source_path = preset_store.preset_source_path(rec)
+        if not os.path.exists(source_path):
+            source_path = preset_store.preset_thumb_path(rec)
+        # 先载入编辑器，成功后再覆盖缓存，避免载入失败却已替换了待写入的缓存图
+        if not self._load_image_to_editor(source_path, target_w, target_h):
+            return
+        try:
+            os.makedirs(self._cache_dir, exist_ok=True)
+            if ptype == 'card':
+                cache_path = os.path.join(self._cache_dir, "card_custom.png")
+                self._card_cache_path = cache_path
+            else:
+                cache_path = os.path.join(self._cache_dir, "avatar_custom.png")
+                self._avatar_cache_path = cache_path
+            tmp_path = cache_path + '.tmp'
+            thumb.save(tmp_path, 'PNG')
+            os.replace(tmp_path, cache_path)
+        except Exception as e:
+            debug_log(f"载入预设: 写入缓存失败: {e}")
+            QMessageBox.critical(self, t('tip'), t('preset_load_failed').format(e))
+            return
+        state = rec.get('state') if isinstance(rec.get('state'), dict) else {}
+        self._apply_editor_sliders_from_state(state)
+        effective_state = dict(state)
+        if 'sel' not in effective_state:
+            # 旧版/无选区状态预设：源图即目标尺寸裁剪图，按整张图恢复
+            effective_state.setdefault('zoom', 1.0)
+            effective_state.setdefault('offset', [0, 0])
+            effective_state['sel'] = [0.0, 0.0, 1.0, 1.0]
+        try:
+            self.crop_widget.apply_state(effective_state)
+        except Exception as e:
+            debug_log(f"载入预设: 恢复编辑状态失败: {e}")
+        self._current_edit_type = ptype
+        if ptype == 'card':
+            self.edit_type_label.setText(t('edit_type_card').format(CARD_WIDTH, CARD_HEIGHT))
+        else:
+            self.edit_type_label.setText(t('edit_type_avatar').format(AVATAR_WIDTH, AVATAR_HEIGHT))
+        self.btn_crop_ok.setEnabled(True)
+        # 缩略图以预设保存时的最终效果为准
+        self._update_preview(QPixmap(cache_path))
+        self._select_preset_by_id(rec.get('id'))
+        self._update_next_button()
+        self.crop_widget.setFocus()
+        self.status_label.setText(t('preset_loaded').format(rec.get('name', '')))
+        debug_log(f"预设已载入: {rec}")
+
+    def _on_delete_preset(self):
+        if self._warn_if_applying():
+            return
+        rec = self._selected_preset()
+        if rec is None:
+            QMessageBox.information(self, t('tip'), t('preset_no_selection'))
+            return
+        ret = QMessageBox.question(self, t('tip'), t('preset_delete_confirm').format(rec.get('name', '')),
+                                   QMessageBox.Yes | QMessageBox.No)
+        if ret != QMessageBox.Yes:
+            return
+        try:
+            preset_store.delete_preset(rec.get('id'))
+        except Exception as e:
+            debug_log(f"删除预设失败: {e}")
+            QMessageBox.critical(self, t('tip'), t('preset_delete_failed').format(e))
+            return
+        self._refresh_preset_combo()
+        self.status_label.setText(t('preset_deleted').format(rec.get('name', '')))
+        debug_log(f"预设已删除: {rec}")
+
     def _save_config(self, target_pkg=None):
         try:
             config = {}
@@ -850,6 +1379,8 @@ class MainWindow(QMainWindow):
             elif hasattr(self, '_target_pkg_info') and self._target_pkg_info:
                 config['target_pkg'] = self._target_pkg_info
             config['quick_n'] = self.quick_n_spin.value()
+            if hasattr(self, 'color_comp_check'):
+                config['color_compensation'] = self.color_comp_check.isChecked()
             if self._card_result:
                 config['card_result'] = self._card_result
             else:
@@ -1049,6 +1580,8 @@ class MainWindow(QMainWindow):
             return
         self._search_stage = stage
         self._search_candidates_count = len(pkg_files)
+        # UnityPy 首次加载较重（约 75MB 内存），在主线程预热后再启动搜索线程
+        preload_unitypy()
         t = PkgSearchThread(pkg_files, asset_type, asset_name, max_workers=workers)
         self._search_thread = t
         t.progress.connect(self._on_search_progress)
@@ -1266,6 +1799,10 @@ class MainWindow(QMainWindow):
                 self._current_edit_type = 'card'
                 self.edit_type_label.setText(t('edit_type_card').format(CARD_WIDTH, CARD_HEIGHT))
                 self.btn_crop_ok.setEnabled(True)
+                self._current_source_path = in_path
+                self._clear_preset_selection()
+                self._clear_preset_status()
+                self.crop_widget.setFocus()
 
     def _import_avatar_image(self):
         if self._warn_if_applying():
@@ -1278,6 +1815,10 @@ class MainWindow(QMainWindow):
                 self._current_edit_type = 'avatar'
                 self.edit_type_label.setText(t('edit_type_avatar').format(AVATAR_WIDTH, AVATAR_HEIGHT))
                 self.btn_crop_ok.setEnabled(True)
+                self._current_source_path = in_path
+                self._clear_preset_selection()
+                self._clear_preset_status()
+                self.crop_widget.setFocus()
 
     def _reset_editor_sliders_ui(self, include_zoom=True):
         """批量复位滑块 UI（阻断信号，避免连发多次全图重建）"""
@@ -1311,7 +1852,7 @@ class MainWindow(QMainWindow):
         except (Image.DecompressionBombError, Image.DecompressionBombWarning) as e:
             debug_log(f"图片像素超限触发炸弹保护: {e}")
             QMessageBox.critical(self, t('msg_image_load_title'),
-                t('msg_image_load_failed').format(image_path, f"Image too large (decompression bomb protection): {e}"))
+                t('msg_image_load_failed').format(image_path, t('msg_image_too_large').format(e)))
             return False
         except Exception as e:
             debug_log(f"图片加载/解码失败: {type(e).__name__}: {e}")
@@ -1331,6 +1872,7 @@ class MainWindow(QMainWindow):
             # set_image 内部已统一清零四项调色与缩放并单次重建预览
             self.crop_widget.set_image(pixmap)
             self.tabs.setCurrentIndex(1)
+            self._current_source_path = image_path
             debug_log(f"图片加载到编辑器成功: {w}x{h}")
             return True
         except Exception as e:
@@ -1365,11 +1907,34 @@ class MainWindow(QMainWindow):
         self.zoom_slider.setValue(100)
         self.zoom_slider.blockSignals(False)
         self.zoom_val_label.setText("100%")
+        self._clear_preset_selection()
+        self._clear_preset_status()
 
     def _reset_adjustments(self):
         # 「重置图片」只恢复四项调色参数，缩放/位置由「复位图片」负责，避免滑块与内部缩放状态不一致
         self._reset_editor_sliders_ui(include_zoom=False)
         self.crop_widget.reset_adjustments()
+        self._clear_preset_selection()
+        self._clear_preset_status()
+
+    def _apply_editor_sliders_from_state(self, state):
+        """载入预设恢复状态时同步四项调色滑块 UI（阻断信号避免重复计算）。"""
+        def _clamp(v):
+            try:
+                return max(-100, min(100, int(round(float(v)))))
+            except (TypeError, ValueError):
+                return 0
+        rows = [
+            (self.brightness_slider, self.brightness_val_label, _clamp(state.get('brightness', 0))),
+            (self.contrast_slider, self.contrast_val_label, _clamp(state.get('contrast', 0))),
+            (self.saturation_slider, self.saturation_val_label, _clamp(state.get('saturation', 0))),
+            (self.temperature_slider, self.temperature_val_label, _clamp(state.get('temperature', 0))),
+        ]
+        for slider, label, val in rows:
+            slider.blockSignals(True)
+            slider.setValue(val)
+            slider.blockSignals(False)
+            label.setText(str(val))
 
     def _on_crop_zoom_changed(self, z):
         """crop_widget 内部缩放变化（如滚轮）回写滑块：四舍五入且阻断信号防止回环"""
@@ -1379,24 +1944,37 @@ class MainWindow(QMainWindow):
         self.zoom_slider.blockSignals(False)
         self.zoom_val_label.setText(f"{pct}%")
 
-    def _update_preview(self, pixmap):
-        if pixmap and not pixmap.isNull():
-            self._last_preview_source = pixmap
+    def _set_thumb_from_source(self, pixmap):
+        if pixmap is not None and not pixmap.isNull():
             scaled = pixmap.scaled(self.thumb_label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
             draw_preview_border(scaled)
             self.thumb_label.setPixmap(scaled)
         else:
-            self._last_preview_source = None
             self.thumb_label.clear()
+
+    def _update_preview(self, pixmap):
+        if pixmap and not pixmap.isNull():
+            self._last_preview_source = pixmap
+            if not self._preset_hover_active:
+                self._set_thumb_from_source(pixmap)
+        else:
+            self._last_preview_source = None
+            if not self._preset_hover_active:
+                self.thumb_label.clear()
         # 复用本次已生成的预览 pixmap，避免大图预览窗口再算一遍裁剪
         self._update_preview_dialog(pixmap)
 
-    def _on_preview_dialog_destroyed(self, *_args):
+    def _on_preview_dialog_destroyed(self, dlg=None):
+        if dlg is not None and self._preview_dialog is not None and self._preview_dialog is not dlg:
+            return
         self._preview_dialog = None
 
     def _show_preview_dialog(self):
+        if self._preview_dialog is not None and not self._preview_dialog.isVisible():
+            # 已关闭但延迟销毁尚未完成：丢弃旧引用，重新创建
+            self._preview_dialog = None
         if self._preview_dialog is not None:
-            # 复用已存在实例（含被用户 X 隐藏但未销毁的情况）
+            # 复用已存在实例
             if self.crop_widget.has_image():
                 self._update_preview_dialog()
             else:
@@ -1407,7 +1985,8 @@ class MainWindow(QMainWindow):
             return
         self._preview_dialog = QDialog(self, Qt.Window)
         self._preview_dialog.setAttribute(Qt.WA_DeleteOnClose, True)
-        self._preview_dialog.destroyed.connect(self._on_preview_dialog_destroyed)
+        self._preview_dialog.destroyed.connect(
+            lambda *_args, _d=self._preview_dialog: self._on_preview_dialog_destroyed(_d))
         self._preview_dialog.setWindowTitle(t('preview_title'))
         self._preview_dialog.setStyleSheet("background-color: #2B2B2B;")
         self._preview_dialog.setWindowFlags(self._preview_dialog.windowFlags() | Qt.WindowMinMaxButtonsHint)
@@ -1569,6 +2148,8 @@ class MainWindow(QMainWindow):
 
         self._apply_msg_queue = queue.Queue()
         debug_log(f"启动应用修改子线程: {len(tasks)}个任务, bak_dir={self._bak_dir}")
+        # UnityPy 首次加载较重（约 75MB 内存），在主线程预热后再启动写包线程
+        preload_unitypy()
 
         msg_queue = self._apply_msg_queue
 
@@ -1907,6 +2488,8 @@ class MainWindow(QMainWindow):
         grow = max(0.0, min(1.0, (self.width() - 960) / (1500 - 960)))
         size = int(THUMB_MAX_SIZE + (280 - THUMB_MAX_SIZE) * grow)
         self.thumb_label.setMaximumSize(size, size)
+        if self._preset_hover_active:
+            return
         src = self._last_preview_source
         if src is not None and not src.isNull():
             scaled = src.scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation)

@@ -13,8 +13,10 @@ import threading
 from PyQt5.QtCore import QThread, pyqtSignal
 
 from .debug import debug_log
+from . import color_comp
+from .i18n import t
 from .unity import (
-    UnityPy, PkgFile, parse_pkg_spans_bytes, replace_texture_in_bytes,
+    get_unitypy, PkgFile, parse_pkg_spans_bytes, replace_texture_in_bytes,
     write_repacked_file,
 )
 from .paths import find_container_dir, user_data_dir
@@ -77,7 +79,7 @@ class PkgSearchThread(QThread):
                     break
                 try:
                     entry_data = pkg_data[off:off + size]
-                    env = UnityPy.load(entry_data)
+                    env = get_unitypy().load(entry_data)
                     try:
                         for obj in env.objects:
                             if self._stopped:
@@ -400,26 +402,26 @@ def _restore_single(bak_dir, bak_name, record, config_path, game_path, force=Fal
             fallback = _find_orig_path(bak_name, config_path, game_path)
             # 若 manifest 已记录原始路径但该路径不存在，不允许 fallback 把 A 的备份写进 B
             if record.get('orig_path'):
-                return ('failed', f"原始路径不存在: {record.get('orig_path')}")
+                return ('failed', t('bak_err_orig_missing').format(record.get('orig_path')))
             target_path = fallback or ''
 
         if not target_path:
-            return ('failed', "无法定位原始 PKG 路径")
+            return ('failed', t('bak_err_pkg_missing'))
 
         if not os.path.isfile(bak_path):
             # 备份文件已不在，清理残留清单项
             if bak_name in manifest:
                 manifest.pop(bak_name, None)
                 _save_bak_manifest(bak_dir, manifest)
-            return ('failed', "备份文件不存在")
+            return ('failed', t('bak_err_bak_missing'))
 
         if not force:
             sig = _file_signature(target_path)
             if sig is None:
-                return ('failed', "无法读取目标文件状态")
+                return ('failed', t('bak_err_state_unreadable'))
             kind = _record_sig_kind(record, sig) if record else None
             if record and kind is None:
-                return ('skipped', "目标文件已被外部修改（可能游戏已更新），为避免覆盖新文件已跳过")
+                return ('skipped', t('bak_err_modified'))
 
         target_dir = os.path.dirname(os.path.abspath(target_path))
         tmp_path = _make_temp_in_dir(target_dir, prefix='.pkg_restore_')
@@ -437,7 +439,7 @@ def _restore_single(bak_dir, bak_name, record, config_path, game_path, force=Fal
         restored_sig = _file_signature(target_path)
         bak_sig = _file_signature(bak_path)
         if not _manifest_matches({'size': bak_sig[0], 'mtime': bak_sig[1]}, restored_sig):
-            return ('failed', "还原后文件校验不一致")
+            return ('failed', t('bak_err_verify'))
 
         # 已恢复：移除该条备份与清单记录，防止之后二次覆盖游戏文件
         try:
@@ -578,7 +580,7 @@ def cleanup_on_exit(bak_dir, cache_dir, config_path, game_path, log_callback=Non
                 # 无清单旧记录也仅在签名可确认（或无冲突 orig_path）时处理；旧残留默认跳过避免盖新文件
                 rec = items[bak_name]
                 if not rec:
-                    unresolved.append((bak_name, 'skipped', '旧版残留备份缺少清单记录，未自动覆盖，可在还原按钮中处理'))
+                    unresolved.append((bak_name, 'skipped', t('bak_err_legacy')))
                     _log(f"[保留备份] {bak_name} 为旧版残留备份，未自动覆盖")
                     continue
                 status, detail = _restore_single(
@@ -766,6 +768,9 @@ def apply_changes(tasks, progress_callback=None, log_callback=None, bak_dir=None
     touched_orig_paths = {}
     total_tasks = max(1, len(tasks))
     done_tasks = 0
+    # 补偿开关在本次写包开始时固定，避免写入过程中用户切换勾选导致不同贴图处理不一致
+    compensate_all = color_comp.is_enabled()
+    debug_log(f"游戏内色彩补偿: {'开启' if compensate_all else '关闭'}")
 
     try:
         # 1. 先备份所有相关 PKG 与 meta.pkg；任何备份失败立即中止（绝不在无备份下改包）
@@ -814,9 +819,11 @@ def apply_changes(tasks, progress_callback=None, log_callback=None, bak_dir=None
                 path_id = int(path_id_str)
 
                 entry_bytes = bytes(mv[entry.offset:entry.offset + entry.size])
-                debug_log(f"  替换{label}: asset={result.get('asset_name')}, entry={entry_index}, path_id={path_id}")
+                compensate = compensate_all
+                debug_log(f"  替换{label}: asset={result.get('asset_name')}, entry={entry_index}, path_id={path_id}, compensate={compensate}")
                 new_entry_data = replace_texture_in_bytes(
-                    entry_bytes, path_id, cache_path, expected_name=result.get('asset_name')
+                    entry_bytes, path_id, cache_path, expected_name=result.get('asset_name'),
+                    compensate=compensate,
                 )
                 if not new_entry_data.startswith(b'UnityFS'):
                     raise RuntimeError(f"条目 {entry_index} 重打包结果头无效")

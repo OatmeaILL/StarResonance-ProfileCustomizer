@@ -23,7 +23,10 @@ Profile & Avatar Customization Tool for Blue Protocol: Star Resonance (BPSR)
 ## 功能一览
 
 - **自动检索** — 自动扫描游戏数据包（.pkg），搜索名片和头像相关的 Texture2D 资源
-- **图片编辑** — 内置图片编辑器：选框裁剪、亮度/对比度/饱和度/色温调节、缩放、图片平移
+- **图片编辑** — 内置图片编辑器：选框裁剪、方向键微调、亮度/对比度/饱和度/色温调节、缩放、图片平移
+- **游戏内色调对齐** — 写包前自动做反向色彩补偿（含 Bloom 反演），抵消游戏后处理导致的偏色、暗部抬亮与高光压缩
+- **效果预览** — 离线预测写入游戏后的效果（三栏对比），不消耗拍照道具
+- **预设管理** — 保存当前裁剪结果与调色参数，随时一键切换
 - **一键替换** — 异步执行，进度条实时显示，不卡界面
 - **交互式更换流程** — 自动调整游戏窗口分辨率，分步引导完成拍照
 - **备份还原** — 修改前自动备份原始文件，异常时自动还原，退出程序自动还原
@@ -69,10 +72,11 @@ Profile & Avatar Customization Tool for Blue Protocol: Star Resonance (BPSR)
 > **重要**：请务必先打开游戏并进入协会场景，再执行此步骤，否则后续操作会卡死。
 
 1. 切换到 **「编辑图片」** 选项卡
-2. 点击 **「选择名片图片」** 或 **「选择头像图片」** 按钮，选择你想要的图片文件（支持 PNG、JPG、BMP 等格式）
+2. 点击 **「选择名片」** 或 **「选择头像」** 按钮，选择你想要的图片文件（支持 PNG、JPG、BMP 等格式）
 3. 在左侧预览区，你会看到加载的图片和一个**蓝色选框**
 4. 编辑图片：
    - **调整裁剪范围**：在蓝色选框内部按住拖动可移动选框位置，配合滚轮或缩放滑块调整取景范围（选框尺寸按目标比例固定）
+   - **微调选框位置**：在编辑页按方向键可 1 像素微调蓝色选框，Shift + 方向键移动 10 像素（焦点停在滑块上时同样生效）
    - **平移图片**：拖动选框**外部**的区域，可以平移图片，选框保持不动
    - **缩放**：使用滑块或鼠标滚轮，支持 1%~300% 缩放
    - **亮度**：拖动滑块调节（-100 ~ +100），点击 `[R]` 重置，点击 `[-]`/`[+]` 微调
@@ -82,8 +86,11 @@ Profile & Avatar Customization Tool for Blue Protocol: Star Resonance (BPSR)
 5. 点击 **「复位图片」** 可重置图片位置和缩放
 6. 点击 **「重置图片」** 可恢复所有调节参数到默认值
 7. 点击预览框可弹出**大图预览窗口**（非模态，可同时操作编辑器并实时更新）
-8. 调整满意后，点击 **「确认裁剪」** 保存裁剪结果
-9. 点击 **「下一步」** 进入更换操作
+8. **「对齐游戏内色调」**（默认勾选）：写入前对图片做反向色彩补偿（含 Bloom 反演），抵消游戏内后处理造成的偏色、暗部抬亮与高光压缩；取消勾选则写入原图，便于对比
+9. **「效果预览」**：离线查看写入游戏后的效果（处理后源图 / 写入贴图 / 预测结果三栏对比），可在弹窗内切换名片与头像、调节 Bloom 强度与高光上限，并可保存图片，不消耗拍照道具
+10. **预设**：点击 **「保存为预设」** 保存当前裁剪结果与调色参数（只保存裁剪后的图，不保存原始大图）；在 **「预设」** 下拉框选中后点 **「载入预设」** 即可载入，**「删除预设」** 用于清理；展开列表时鼠标指向某个预设在右下角预览效果
+11. 调整满意后，点击 **「确认裁剪」** 保存裁剪结果
+12. 点击 **「下一步」** 进入更换操作
 
 ### 第四步：更换操作（名片）
 
@@ -104,7 +111,7 @@ Profile & Avatar Customization Tool for Blue Protocol: Star Resonance (BPSR)
    **步骤 3**：回到游戏，将橙色摄像框**向上拖动到最顶端** → 点击「下一步」
    > 程序会进一步调整窗口分辨率
    
-   **步骤 4**：**手动上下拖动一下橙色摄像框**（必须操作，否则名片会显示异常），然后按 V 键拍照 → 点击「下一步」
+   **步骤 4**：**手动上下拖动一下橙色摄像框**（必须操作，否则名片会显示异常），然后按 Z 或 V 键拍照 → 点击「下一步」
    > ⚠ 这一步非常重要，不拖动摄像框会拍出灰色照片
    
    **步骤 5**：名片已更改完毕，点击「确认上传」完成流程
@@ -122,7 +129,7 @@ Profile & Avatar Customization Tool for Blue Protocol: Star Resonance (BPSR)
    **步骤 2**：选中"拍头像"后按 F 进入界面，选择「坐下」动作后点击暂停动作，在背景中选择要自定义的图片 → 点击「下一步」
    > 程序会自动调整窗口大小
    
-   **步骤 3**：拖动橙色摄像框到合适位置，按 V 键拍照 → 点击「下一步」
+   **步骤 3**：拖动橙色摄像框到合适位置，按 Z 或 V 键拍照 → 点击「下一步」
    
    **步骤 4**：头像已更改完毕，点击「确认上传」完成流程
 
@@ -200,7 +207,7 @@ A. 1.0.4 版本已修复此问题（改为异步子线程执行 + 主线程轮�
 
 ```bash
 cd srcmain
-pip install -r requirements.txt   # 依赖：PyQt5 / UnityPy / Pillow / psutil
+pip install -r requirements.txt   # 依赖：PyQt5 / UnityPy / Pillow / psutil / numpy
 python main.py                    # 启动
 ```
 
@@ -284,7 +291,10 @@ It replaces local game files to set your own images as in-game profile cards or 
 ## Features
 
 - **Auto-search** — Scans game data packages (.pkg) to find Texture2D resources for profile cards and avatars
-- **Image Editor** — Built-in editor with crop selection, brightness/contrast/saturation/color temperature adjustment, zoom, and pan
+- **Image Editor** — Built-in editor with crop selection, arrow-key nudging, brightness/contrast/saturation/color temperature adjustment, zoom, and pan
+- **In-game Tone Matching** — Pre-compensates the image (including Bloom inversion) before writing, cancelling the game's post-processing color shift, shadow lift and highlight compression
+- **Result Preview** — Predicts the in-game result offline in a three-column view, without consuming photo items
+- **Presets** — Saves the current cropped result and color settings for one-click switching later
 - **One-click Replace** — Async execution with real-time progress bar, no UI freezing
 - **Interactive Workflow** — Automatically adjusts game window resolution, step-by-step photo-taking guidance
 - **Backup & Restore** — Automatically backs up original files before modification; auto-restore on errors or program exit
@@ -330,21 +340,25 @@ It replaces local game files to set your own images as in-game profile cards or 
 > **Important**: Make sure to launch the game and enter the guild (association) scene **before** this step, or the subsequent operations will freeze.
 
 1. Switch to the **"Edit Image"** tab
-2. Click **"Select Card Image"** or **"Select Avatar Image"** to choose your image file (supports PNG, JPG, BMP, etc.)
+2. Click **"Card"** or **"Avatar"** to choose your image file (supports PNG, JPG, BMP, etc.)
 3. In the left preview area, you'll see the loaded image with a **blue selection box**
 4. Edit the image:
    - **Adjust crop area**: Drag inside the blue selection box to move it, and use the mouse wheel or zoom slider to adjust framing (the box keeps the target aspect ratio)
+   - **Nudge the box**: Arrow keys move the blue box by 1px, Shift + arrow keys by 10px (works even when a slider has focus)
    - **Pan image**: Drag the area **outside** the selection box to move the image (the selection box stays fixed)
    - **Zoom**: Use the slider or mouse wheel (1%~300%)
    - **Brightness**: Drag the slider (-100 ~ +100), click `[R]` to reset, click `[-]`/`[+]` for fine adjustment
    - **Contrast**: Same as above
    - **Saturation**: Controls color intensity, same as above
    - **Color Temperature**: Warm (yellowish) / Cool (bluish) shift, same as above
-5. Click **"Reset Position"** to reset image position and zoom
-6. Click **"Reset Image"** to restore all adjustment parameters to defaults
+5. Click **"Reset Pos"** to reset image position and zoom
+6. Click **"Reset Img"** to restore all adjustment parameters to defaults
 7. Click the preview area to open a **large preview window** (non-modal, real-time updates while editing)
-8. When satisfied, click **"Confirm Crop"** to save
-9. Click **"Next"** to proceed to the replacement workflow
+8. **"Match tone"** (checked by default): the image is pre-compensated (with Bloom inversion) before writing, cancelling the in-game post-processing color shift, shadow lift and highlight compression; uncheck to write the raw image for comparison
+9. **"Preview"**: check the in-game result offline (processed source / written texture / predicted result in three columns); switch Card/Avatar, tune Bloom strength and highlight limit, and save images without consuming photo items
+10. **Presets**: click **"Save preset"** to store the current cropped result and color settings (only the cropped image is stored); pick one in the **"Preset"** list and click **"Load preset"** to load it, **"Delete preset"** removes one; hovering a preset in the open list previews it in the bottom-right thumbnail
+11. When satisfied, click **"Confirm Crop"** to save
+12. Click **"Next"** to proceed to the replacement workflow
 
 ### Step 4: Apply Changes (Profile Card)
 
@@ -365,7 +379,7 @@ It replaces local game files to set your own images as in-game profile cards or 
    **Step 3**: Go back to the game and **drag the orange camera frame all the way to the top** → Click "Next"
    > The program will further adjust the window resolution
    
-   **Step 4**: **Manually drag the orange camera frame up and down a bit** (mandatory, otherwise the card will display incorrectly), then press the V key to take a photo → Click "Next"
+   **Step 4**: **Manually drag the orange camera frame up and down a bit** (mandatory, otherwise the card will display incorrectly), then press the Z or V key to take a photo → Click "Next"
    > ⚠ This step is very important! Skipping it will result in a gray photo
    
    **Step 5**: The card has been changed. Click "Confirm Upload" to complete the process
@@ -383,7 +397,7 @@ It replaces local game files to set your own images as in-game profile cards or 
    **Step 2**: Select "Take Avatar", press F to enter the interface, choose the "Sit" pose and pause it, then select the background image → Click "Next"
    > The program will automatically resize the window
    
-   **Step 3**: Drag the orange camera frame to the desired position, press V to take a photo → Click "Next"
+   **Step 3**: Drag the orange camera frame to the desired position, press Z or V to take a photo → Click "Next"
    
    **Step 4**: The avatar has been changed. Click "Confirm Upload" to complete
 
@@ -459,7 +473,7 @@ The source code lives in `srcmain/` and contains **no update check, announcement
 
 ```bash
 cd srcmain
-pip install -r requirements.txt   # PyQt5 / UnityPy / Pillow / psutil
+pip install -r requirements.txt   # PyQt5 / UnityPy / Pillow / psutil / numpy
 python main.py                    # run
 ```
 
@@ -543,7 +557,10 @@ You are free to use, modify and redistribute this program; redistributions must 
 ## 機能一覧
 
 - **自動検索** — ゲームデータパッケージ（.pkg）をスキャンし、プロフィールカードとアバター用の Texture2D リソースを検索
-- **画像エディター** — 内蔵エディター：切り抜き選択、明るさ/コントラスト/彩度/色温度調整、ズーム、画像移動
+- **画像エディター** — 内蔵エディター：切り抜き選択、方向キー微調整、明るさ/コントラスト/彩度/色温度調整、ズーム、画像移動
+- **ゲーム内色味合わせ** — 書き込み前に逆補正（Bloom 反転を含む）を適用し、ゲーム内後処理による色ずれ・暗部の持ち上がり・ハイライト圧縮を打ち消します
+- **プレビュー** — 書き込み後のゲーム内結果をオフラインで三欄予測表示（撮影アイテムを消費しません）
+- **プリセット** — 現在の切り抜き結果と色設定を保存し、いつでもワンクリックで切り替え
 - **ワンクリック置換** — 非同期実行、リアルタイム進行状況バー表示、UI のフリーズなし
 - **対話型ワークフロー** — ゲームウィンドウの解像度を自動調整、段階的に写真撮影をガイド
 - **バックアップ＆復元** — 変更前に自動バックアップ、エラー時や終了時に自動復元
@@ -589,10 +606,11 @@ You are free to use, modify and redistribute this program; redistributions must 
 > **重要**：このステップの前に、必ずゲームを起動してギルド（協会）シーンに入ってください。そうしないと後続の操作がフリーズします。
 
 1. **「画像編集」** タブに切り替え
-2. **「カード画像を選択」** または **「アバター画像を選択」** をクリックし、画像ファイルを選択（PNG、JPG、BMP などに対応）
+2. **「名刺」** または **「アバター」** をクリックし、画像ファイルを選択（PNG、JPG、BMP などに対応）
 3. 左側のプレビューエリアに、読み込まれた画像と**青色の選択枠**が表示されます
 4. 画像を編集：
    - **切り抜き範囲の調整**：青色の選択枠の内側をドラッグして位置を移動し、マウスホイールやズームスライダーで範囲を調整（枠はアスペクト比を維持）
+   - **選択枠の微調整**：方向キーで 1 ピクセル、Shift + 方向キーで 10 ピクセル移動（スライダーにフォーカスがある場合も有効）
    - **画像の移動**：選択枠の**外側**をドラッグして画像を移動（選択枠は固定）
    - **ズーム**：スライダーまたはマウスホイール（1%~300%）
    - **明るさ**：スライダーをドラッグ（-100 ~ +100）、`[R]` でリセット、`[-]`/`[+]` で微調整
@@ -600,10 +618,13 @@ You are free to use, modify and redistribute this program; redistributions must 
    - **彩度**：色の鮮やかさを調整、同上
    - **色温度**：暖色（黄色寄り）/ 寒色（青寄り）にシフト、同上
 5. **「位置リセット」** で画像の位置とズームを初期状態に戻す
-6. **「画像リセット」** で全ての調整パラメータをデフォルトに戻す
+6. **「画像リセット」** で色調整パラメータをデフォルトに戻す
 7. プレビューエリアをクリックすると**拡大プレビューウィンドウ**を表示（非モーダル、編集と同時にリアルタイム更新）
-8. 満足したら **「切り抜き確定」** をクリックして保存
-9. **「次へ」** をクリックして交換作業に進む
+8. **「色味補正」**（既定でオン）：書き込み前に逆補正（Bloom 反転を含む）を適用し、ゲーム内後処理による色ずれ・暗部の持ち上がり・ハイライト圧縮を打ち消します。オフにすると原図をそのまま書き込みます
+9. **「プレビュー」**：書き込み後のゲーム内結果をオフライン確認（処理後の元画像 / 書き込みテクスチャ / 予測結果の三欄）。ウィンドウ内で名刺/アバターの切り替え、Bloom 強度とハイライト上限の調整、画像の保存が可能で、撮影アイテムを消費しません
+10. **プリセット**：**「保存」** で現在の切り抜き結果と色設定を保存（切り抜き後の画像のみ、元の大容量ファイルは保存しません）。**「プリセット」** 一覧から選んで **「読み込み」** で読み込み、**「削除」** で不要なプリセットを削除。一覧を開いて項目にカーソルを合わせると右下にプレビューが表示されます
+11. 満足したら **「切り抜き確定」** をクリックして保存
+12. **「次へ」** をクリックして交換作業に進む
 
 ### ステップ 4：交換作業（プロフィールカード）
 
@@ -624,7 +645,7 @@ You are free to use, modify and redistribute this program; redistributions must 
    **ステップ 3**：ゲームに戻り、**オレンジ色の撮影フレームを一番上までドラッグ** → 「次へ」をクリック
    > プログラムがさらにウィンドウ解像度を調整
    
-   **ステップ 4**：**オレンジ色の撮影フレームを上下に少しドラッグ**（必須。これを行わないとカードが正しく表示されません）、その後 V キーで写真を撮影 → 「次へ」をクリック
+   **ステップ 4**：**オレンジ色の撮影フレームを上下に少しドラッグ**（必須。これを行わないとカードが正しく表示されません）、その後 Z または V キーで写真を撮影 → 「次へ」をクリック
    > ⚠ この手順は非常に重要です！スキップするとグレーの写真になります
    
    **ステップ 5**：カードの変更が完了しました。「アップロード確定」をクリックして完了
@@ -642,7 +663,7 @@ You are free to use, modify and redistribute this program; redistributions must 
    **ステップ 2**：「アバター撮影」を選択し、F キーでインターフェースに入り、「座る」ポーズを選択して一時停止、背景画像を選択 → 「次へ」をクリック
    > プログラムが自動的にウィンドウをリサイズ
    
-   **ステップ 3**：オレンジ色の撮影フレームを適切な位置にドラッグし、V キーで撮影 → 「次へ」をクリック
+   **ステップ 3**：オレンジ色の撮影フレームを適切な位置にドラッグし、Z または V キーで撮影 → 「次へ」をクリック
    
    **ステップ 4**：アバターの変更が完了しました。「アップロード確定」をクリックして完了
 
@@ -678,6 +699,9 @@ A. 「復元」ボタンをクリックして元のファイルを復元して�
 
 **Q. 交換したカード写真がグレーになるのはなぜ？**  
 A. ステップ 4 でオレンジ色の撮影フレームを上下にドラッグしていません。画面の指示に従ってください。
+
+**Q. 置換後に明るすぎる・色がおかしい・白背景が白飛びするのはなぜ？**  
+A. ゲームは名刺とアバターに追加の後処理（Bloom、カラーグレーディング、ハイライト圧縮）を適用するため、原図をそのまま書き込むと見た目が変わります。現在は「色味補正」が既定でオンになっており、書き込み前に逆補正を行います。それでもずれる場合は「プレビュー」で予測結果を確認してから切り抜き直してください。
 
 **Q. 国際サーバー、台湾、香港/澳門、日本サーバーでも使えますか？**  
 A. はい。StarTW.exe（台湾）、StarHK.exe（香港/澳門）、StarJP.exe / BPSRJP.exe（日本）、BPSR.exe（国際）に対応しています。自動検出されない場合は「ゲームウィンドウを手動キャプチャ」をお試しください。
@@ -718,7 +742,7 @@ A. バージョン 1.0.4 でこの問題を修正しました（非同期サブ�
 
 ```bash
 cd srcmain
-pip install -r requirements.txt   # PyQt5 / UnityPy / Pillow / psutil
+pip install -r requirements.txt   # PyQt5 / UnityPy / Pillow / psutil / numpy
 python main.py                    # 起動
 ```
 

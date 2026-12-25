@@ -7,9 +7,12 @@ import struct
 from .debug import debug_log
 
 # ===== UnityPy 兼容层 =====
+# UnityPy 改为首次使用时懒加载：它及其依赖导入会占用约 75MB 内存，
+# 启动时不加载可显著降低空闲内存与启动耗时（调用方在启动搜索/写包前于主线程预热）。
 # 仅在 import UnityPy 期间临时拦截 fmod.dll 加载失败，导入完成后立即恢复全局 ctypes.CDLL，
 # 避免永久替换导致进程内其他模块（或后续音频调用）拿到 _handle=None 的假 CDLL 实例。
 import ctypes as _ctypes
+import threading
 
 _orig_CDLL = _ctypes.CDLL
 
@@ -27,11 +30,36 @@ class _FmodSafeCDLL(_orig_CDLL):
             raise
 
 
-_ctypes.CDLL = _FmodSafeCDLL
-try:
-    import UnityPy  # noqa: E402
-finally:
-    _ctypes.CDLL = _orig_CDLL
+_UnityPy = None
+_unitypy_lock = threading.Lock()
+
+
+def get_unitypy():
+    """懒加载 UnityPy（首次调用时加载，之后复用）；线程安全"""
+    global _UnityPy
+    if _UnityPy is None:
+        with _unitypy_lock:
+            if _UnityPy is None:
+                _ctypes.CDLL = _FmodSafeCDLL
+                try:
+                    import UnityPy as _up  # noqa: E402
+                finally:
+                    _ctypes.CDLL = _orig_CDLL
+                _UnityPy = _up
+    return _UnityPy
+
+
+def preload_unitypy():
+    """在主线程预热 UnityPy（失败仅记录日志，不抛出）；返回是否成功"""
+    import time
+    t0 = time.time()
+    try:
+        get_unitypy()
+    except Exception as e:
+        debug_log(f"UnityPy 预热失败: {e}")
+        return False
+    debug_log(f"UnityPy 预热完成（耗时 {time.time() - t0:.2f}s）")
+    return True
 
 
 # ===== PKG 容器文件解析与重打包 =====
@@ -262,13 +290,14 @@ def write_repacked_file(out_stream, header, footer, data_chunks, entry_count):
 
 # ===== Unity3D 资源编辑 =====
 
-def replace_texture_in_bytes(entry_bytes, path_id, image_path, expected_name=None):
+def replace_texture_in_bytes(entry_bytes, path_id, image_path, expected_name=None, compensate=False):
     """在内存中替换单个 bundle 条目内的指定 Texture2D，返回重打包后的条目字节。
 
     - 校验目标对象的 m_Name 与搜索时一致，防止索引错位后写进同名 path_id 的错误对象
     - 使用 packer='original' 保留原 LZ4HC 压缩标志，避免默认无压缩保存导致条目体积暴涨
+    - compensate=True 时在写入前对图片做游戏内色彩预补偿（见 color_comp.py）
     """
-    env = UnityPy.load(entry_bytes)
+    env = get_unitypy().load(entry_bytes)
     target = None
     for obj in env.objects:
         if obj.path_id == path_id:
@@ -286,7 +315,20 @@ def replace_texture_in_bytes(entry_bytes, path_id, image_path, expected_name=Non
             raise RuntimeError(
                 f"目标资源名校验不一致（期望 {expected_name}，实际 {actual_name}），已中止以防写错贴图"
             )
-    data.set_image(image_path)
+    img = image_path
+    if compensate:
+        try:
+            from PIL import Image
+            from . import color_comp
+            with Image.open(image_path) as im:
+                im.load()
+                img = color_comp.apply_to_image(im)
+            debug_log(f"游戏内色彩补偿已应用: {os.path.basename(str(image_path))} ({img.width}x{img.height})")
+        except Exception as e:
+            # 补偿失败不应阻断写包，回退原图并记录原因
+            debug_log(f"游戏内色彩补偿失败，回退原图写入: {e}")
+            img = image_path
+    data.set_image(img)
     data.save()
 
     try:
@@ -306,7 +348,7 @@ class Unity3DEditor:
 
     def load(self, collect_assets=True):
         debug_log(f"Unity3DEditor.load: {self.filepath}")
-        self.env = UnityPy.load(self.filepath)
+        self.env = get_unitypy().load(self.filepath)
         self.assets = []
         container_map = {}
         for obj in self.env.objects:

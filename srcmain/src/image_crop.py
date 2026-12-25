@@ -82,6 +82,7 @@ class ImageCropWidget(QWidget):
         self.setMinimumSize(400, 300)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.StrongFocus)
 
     def set_image(self, pixmap):
         """载入图片并完整复位缩放、偏移和四项调色参数（一次性重建，避免多次刷新）"""
@@ -173,6 +174,81 @@ class ImageCropWidget(QWidget):
         self._rebuild_processed()
         self.update()
         self._emit_preview()
+
+    def get_source_image(self):
+        """返回未调色、未裁剪的全分辨率原图（RGBA PIL）。"""
+        return self._get_full_pil_source()
+
+    def apply_adjustments(self, pil_img):
+        """对给定 PIL 图应用当前四项调色（公开接口）。"""
+        return self._apply_adjustments(pil_img)
+
+    def get_state(self):
+        """导出当前编辑状态（缩放、偏移、选区相对位置、四项调色），用于预设保存。"""
+        state = {
+            'zoom': float(self._zoom),
+            'offset': [int(self._img_offset.x()), int(self._img_offset.y())],
+            'brightness': int(self._brightness),
+            'contrast': int(self._contrast),
+            'saturation': int(self._saturation),
+            'temperature': int(self._temperature),
+            'sel': None,
+        }
+        if (not self._img_rect.isEmpty() and self._img_rect.width() > 0
+                and self._img_rect.height() > 0 and not self._sel_rect.isEmpty()):
+            iw, ih = self._img_rect.width(), self._img_rect.height()
+            state['sel'] = [
+                (self._sel_rect.x() - self._img_rect.x()) / iw,
+                (self._sel_rect.y() - self._img_rect.y()) / ih,
+                self._sel_rect.width() / iw,
+                self._sel_rect.height() / ih,
+            ]
+        return state
+
+    def apply_state(self, state):
+        """恢复预设保存的编辑状态（原图载入后调用）。"""
+        if not self._pixmap or not isinstance(state, dict):
+            return
+        def _clamp_int(v, lo, hi, default=0):
+            try:
+                return max(lo, min(hi, int(round(float(v)))))
+            except (TypeError, ValueError):
+                return default
+        self._brightness = _clamp_int(state.get('brightness', 0), -100, 100)
+        self._contrast = _clamp_int(state.get('contrast', 0), -100, 100)
+        self._saturation = _clamp_int(state.get('saturation', 0), -100, 100)
+        self._temperature = _clamp_int(state.get('temperature', 0), -100, 100)
+        try:
+            self._zoom = max(0.01, min(3.0, float(state.get('zoom', 1.0))))
+        except (TypeError, ValueError):
+            self._zoom = 1.0
+        off = state.get('offset') or [0, 0]
+        try:
+            self._img_offset = QPoint(int(off[0]), int(off[1]))
+        except (TypeError, ValueError, IndexError):
+            self._img_offset = QPoint(0, 0)
+        self._update_img_rect()
+        sel = state.get('sel')
+        if isinstance(sel, (list, tuple)) and len(sel) == 4:
+            try:
+                u0, v0, rw, rh = (float(x) for x in sel)
+                iw, ih = self._img_rect.width(), self._img_rect.height()
+                x = int(round(self._img_rect.x() + u0 * iw))
+                y = int(round(self._img_rect.y() + v0 * ih))
+                w = max(1, int(round(rw * iw)))
+                h = max(1, int(round(rh * ih)))
+                self._sel_rect = QRect(x, y, w, h)
+                self._clamp_sel_rect_to_img()
+            except (TypeError, ValueError):
+                pass
+        self._clamp_offset()
+        self._sel_initialized = True
+        self._dirty = True
+        self._rebuild_processed()
+        self.update()
+        self._emit_preview()
+        if self._zoom_callback:
+            self._zoom_callback(self._zoom)
 
     def _set_adjustment(self, attr, val):
         """通用属性设置：检测变化后触发重绘和预览"""
@@ -348,8 +424,38 @@ class ImageCropWidget(QWidget):
         )
         self._sel_rect.moveTopLeft(QPoint(x, y))
 
+    def keyPressEvent(self, event):
+        """方向键微调蓝色选框位置：1px；Shift+方向键 10px。"""
+        deltas = {
+            Qt.Key_Left: (-1, 0),
+            Qt.Key_Right: (1, 0),
+            Qt.Key_Up: (0, -1),
+            Qt.Key_Down: (0, 1),
+        }
+        if (event.key() in deltas and self._pixmap and not self._sel_rect.isEmpty()
+                and not self._img_rect.isEmpty()):
+            step = 10 if (event.modifiers() & Qt.ShiftModifier) else 1
+            dx, dy = deltas[event.key()]
+            dx *= step
+            dy *= step
+            new_top_left = QPoint(
+                self._clamp_range(self._sel_rect.x() + dx, self._img_rect.x(),
+                                  self._img_rect.right() - self._sel_rect.width() + 1),
+                self._clamp_range(self._sel_rect.y() + dy, self._img_rect.y(),
+                                  self._img_rect.bottom() - self._sel_rect.height() + 1),
+            )
+            if new_top_left != self._sel_rect.topLeft():
+                self._sel_rect.moveTopLeft(new_top_left)
+                self._clamp_offset()
+                self.update()
+                self._emit_preview()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
+            self.setFocus(Qt.MouseFocusReason)
             if self._sel_rect.contains(event.pos()):
                 self._dragging = True
                 self._drag_start = event.pos() - self._sel_rect.topLeft()
@@ -480,7 +586,7 @@ class ImageCropWidget(QWidget):
                          r.y() - 5, label)
         painter.end()
 
-    def get_cropped_image(self):
+    def get_cropped_image(self, apply_adjustments=True):
         if not self._pixmap:
             return None
         inter = self._sel_rect.intersected(self._img_rect)
@@ -491,17 +597,27 @@ class ImageCropWidget(QWidget):
         base_pil = self._get_full_pil_source()
         if base_pil is None:
             return None
-        pil_img = self._apply_adjustments(base_pil)
-        scale_x = pil_img.width / self._img_rect.width()
-        scale_y = pil_img.height / self._img_rect.height()
-        crop_x = int((inter.x() - self._img_rect.x()) * scale_x)
-        crop_y = int((inter.y() - self._img_rect.y()) * scale_y)
-        crop_w = int(inter.width() * scale_x)
-        crop_h = int(inter.height() * scale_y)
-        crop_x = max(0, crop_x)
-        crop_y = max(0, crop_y)
-        crop_w = min(crop_w, pil_img.width - crop_x)
-        crop_h = min(crop_h, pil_img.height - crop_y)
+        pil_img = self._apply_adjustments(base_pil) if apply_adjustments else base_pil
+        full = (inter == self._img_rect)
+        if full:
+            # 整张图都在选区内：直接使用全图，避免浮点取整误差导致多一次缩放
+            crop_x = 0
+            crop_y = 0
+            crop_w = pil_img.width
+            crop_h = pil_img.height
+            if pil_img.width == self.target_w and pil_img.height == self.target_h:
+                return pil_img.copy() if pil_img.mode == 'RGBA' else pil_img.convert('RGBA')
+        else:
+            scale_x = pil_img.width / self._img_rect.width()
+            scale_y = pil_img.height / self._img_rect.height()
+            crop_x = int((inter.x() - self._img_rect.x()) * scale_x)
+            crop_y = int((inter.y() - self._img_rect.y()) * scale_y)
+            crop_w = int(inter.width() * scale_x)
+            crop_h = int(inter.height() * scale_y)
+            crop_x = max(0, crop_x)
+            crop_y = max(0, crop_y)
+            crop_w = min(crop_w, pil_img.width - crop_x)
+            crop_h = min(crop_h, pil_img.height - crop_y)
         if crop_w <= 0 or crop_h <= 0:
             return None
         cropped = pil_img.crop((crop_x, crop_y, crop_x + crop_w, crop_y + crop_h))

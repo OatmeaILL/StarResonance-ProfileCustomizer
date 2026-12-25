@@ -148,10 +148,65 @@ _TRANSLATIONS = {
         'not_selected': '未选择',
 
         # 编辑 Tab
-        'btn_import_card': ' 选择名片图片',
-        'btn_import_avatar': ' 选择头像图片',
+        'btn_import_card': ' 选择名片',
+        'btn_import_card_tip': '选择要使用的名片图片',
+        'btn_import_avatar': ' 选择头像',
+        'btn_import_avatar_tip': '选择要使用的头像图片',
         'btn_reset_pos': ' 复位图片',
         'btn_reset_img': ' 重置图片',
+        'edit_color_comp_hint': '对齐游戏内色调',
+        'edit_color_comp_tip': '勾选后写包前会对图片做反向色彩补偿（含 Bloom 反演），抵消游戏内后处理导致的偏色、暗部抬亮与高光压缩；取消勾选则写入原图，便于对比',
+        'btn_ingame_preview': '效果预览',
+        'btn_ingame_preview_tip': '离线预览裁剪图写入游戏后的效果，不消耗拍照道具',
+        'ingame_title': '游戏内效果预览',
+        'ingame_mode': '目标：{}（{}x{}）',
+        'ingame_target': '目标：',
+        'ingame_mode_tip': '切换要预览的类型（名片/头像），使用当前裁剪图或已保存的缓存图',
+        'ingame_no_source_for_mode': '还没有{}的裁剪图片，请先在主界面选择并确认裁剪',
+        'ingame_chk_comp': '启用游戏内补偿（含 Bloom 反演）',
+        'ingame_chk_bloom': '启用 Bloom 模型',
+        'ingame_bloom_scale': 'Bloom 强度：',
+        'ingame_bloom_scale_tip': '1.0 为校准值；调小暗部更暗，调大暗部更亮',
+        'ingame_limit': '高光上限：',
+        'ingame_limit_tip': '源图高光超过该值时按比例压到该值（保色相）；255 表示不处理',
+        'ingame_panel_src': '① 处理后源图',
+        'ingame_panel_written': '② 写入贴图（预补偿）',
+        'ingame_panel_sim': '③ 预测游戏内效果',
+        'ingame_stats': '{}x{} | 均值 {} | 最大 {}',
+        'ingame_summary': '预测输出 vs 源图：均值差 {} | MAE {} | RMSE {}',
+        'ingame_note': '游戏输出上限约 R231/G224/B223，纯白会被压到约 222 中性灰；预览为离线模型预测，建议进游戏先看预览再提交，避免浪费道具。',
+        'ingame_save_sim': '保存预测图',
+        'ingame_save_written': '保存写入贴图',
+        'ingame_save_title_sim': '保存预测图',
+        'ingame_save_title_written': '保存写入贴图',
+        'ingame_saved': '已保存：{}',
+        'ingame_no_image': '请先选择图片并裁剪（或先确认一次裁剪），再预览游戏内效果',
+        'ingame_computing': '计算中…',
+        'preset_label': '预设:',
+        'preset_load': '载入预设',
+        'preset_save': '保存为预设',
+        'preset_delete': '删除预设',
+        'preset_none': '（暂无预设）',
+        'preset_placeholder': '（不选择预设）',
+        'preset_item_format': '[{}] {}',
+        'preset_combo_tip': '选择预设后点击“载入预设”，会切换到对应类型并写入缓存。\n展开预设列表时，鼠标指向某个预设可在右下角预览效果。\n预设保存位置：{}',
+        'crop_keyboard_tip': '拖动蓝框选择截取位置；方向键微调 1 像素，Shift+方向键移动 10 像素；滚轮缩放',
+        'preset_save_tip': '把当前编辑的图片（含裁剪与调色）保存为预设，方便以后一键切换',
+        'preset_load_tip': '载入所选预设到编辑器，并写入对应类型的缓存',
+        'preset_delete_tip': '删除所选预设（不会影响已写入的缓存）',
+        'preset_name_title': '保存预设',
+        'preset_name_label': '预设名称：',
+        'preset_name_empty': '预设名称不能为空',
+        'preset_overwrite_confirm': '已存在同名预设「{}」，是否覆盖？',
+        'preset_saved': '已保存预设：{}',
+        'preset_loaded': '已载入预设：{}（可继续调整后重新确认裁剪）',
+        'preset_delete_confirm': '确定删除预设「{}」吗？',
+        'preset_deleted': '已删除预设：{}',
+        'preset_no_image': '没有可保存的图片，请先选择图片并裁剪',
+        'preset_no_selection': '请先在下拉列表中选择一个预设',
+        'preset_save_failed': '保存预设失败：{}',
+        'preset_load_failed': '载入预设失败：{}',
+        'preset_delete_failed': '删除预设失败：{}',
         'btn_next_step': ' 下一步',
         'btn_crop_ok': ' 确认裁剪',
         'tip_must_enter_guild': "<span style='color:red; font-weight:bold;'>注意：务必先进入协会，再进行下一步。</span>",
@@ -231,6 +286,16 @@ _TRANSLATIONS = {
         'msg_image_process_failed': '处理图片时出错:\n{}\n\n错误: {}',
         'msg_image_load_title': '图片加载失败',
         'msg_image_process_title': '图片处理失败',
+        'msg_image_too_large': '图片尺寸超出安全上限（解压炸弹保护）: {}',
+
+        # 备份还原（退出清理/还原备份时的状态说明）
+        'bak_err_orig_missing': '原始路径不存在: {}',
+        'bak_err_pkg_missing': '无法定位原始 PKG 路径',
+        'bak_err_bak_missing': '备份文件不存在',
+        'bak_err_state_unreadable': '无法读取目标文件状态',
+        'bak_err_modified': '目标文件已被外部修改（可能游戏已更新），为避免覆盖新文件已跳过',
+        'bak_err_verify': '还原后文件校验不一致',
+        'bak_err_legacy': '旧版残留备份缺少清单记录，未自动覆盖，可在还原按钮中处理',
 
         # 文件对话框
         'file_select_card': '选择名片图片',
@@ -365,10 +430,65 @@ _TRANSLATIONS = {
         'not_selected': 'Not selected',
 
         # Edit Tab
-        'btn_import_card': ' Select Card Image',
-        'btn_import_avatar': ' Select Avatar Image',
-        'btn_reset_pos': ' Reset Position',
-        'btn_reset_img': ' Reset Image',
+        'btn_import_card': ' Card',
+        'btn_import_card_tip': 'Choose the card image file',
+        'btn_import_avatar': ' Avatar',
+        'btn_import_avatar_tip': 'Choose the avatar image file',
+        'btn_reset_pos': ' Reset Pos',
+        'btn_reset_img': ' Reset Img',
+        'edit_color_comp_hint': 'Match tone',
+        'edit_color_comp_tip': 'When checked, the image is pre-compensated (including Bloom inversion) before writing to pkg to cancel the in-game post-processing color shift, shadow lift and highlight compression; uncheck to write the raw image for comparison',
+        'btn_ingame_preview': 'Preview',
+        'btn_ingame_preview_tip': 'Preview the in-game result offline without consuming photo items',
+        'ingame_title': 'In-Game Result Preview',
+        'ingame_mode': 'Target: {} ({}x{})',
+        'ingame_target': 'Target:',
+        'ingame_mode_tip': 'Switch the preview target (Card/Avatar); uses the current crop or the saved cache image',
+        'ingame_no_source_for_mode': 'No cropped {} image yet. Please select an image and confirm the crop in the main window first.',
+        'ingame_chk_comp': 'Enable in-game compensation (with Bloom inversion)',
+        'ingame_chk_bloom': 'Enable Bloom model',
+        'ingame_bloom_scale': 'Bloom strength:',
+        'ingame_bloom_scale_tip': '1.0 is calibrated; lower darkens shadows, higher brightens them',
+        'ingame_limit': 'Highlight limit:',
+        'ingame_limit_tip': 'Highlights above this value are scaled down proportionally (hue preserved); 255 disables it',
+        'ingame_panel_src': '① Processed source',
+        'ingame_panel_written': '② Written texture (pre-compensated)',
+        'ingame_panel_sim': '③ Predicted in-game result',
+        'ingame_stats': '{}x{} | mean {} | max {}',
+        'ingame_summary': 'Predicted vs source: mean diff {} | MAE {} | RMSE {}',
+        'ingame_note': 'Game output limit is about R231/G224/B223, pure white is compressed to about neutral 222. Preview is an offline model; check the in-game preview before submitting to save items.',
+        'ingame_save_sim': 'Save prediction',
+        'ingame_save_written': 'Save written texture',
+        'ingame_save_title_sim': 'Save prediction',
+        'ingame_save_title_written': 'Save written texture',
+        'ingame_saved': 'Saved: {}',
+        'ingame_no_image': 'Please select and crop an image (or confirm a crop) before previewing the in-game result',
+        'ingame_computing': 'Computing…',
+        'preset_label': 'Preset:',
+        'preset_load': 'Load preset',
+        'preset_save': 'Save preset',
+        'preset_delete': 'Delete preset',
+        'preset_none': '(No presets)',
+        'preset_placeholder': '(No preset selected)',
+        'preset_item_format': '[{}] {}',
+        'preset_combo_tip': 'Select a preset and click "Load preset" to switch to its type and update the cache.\nWhen the preset list is open, hover over a preset to preview it in the bottom-right thumbnail.\nPresets are stored in: {}',
+        'crop_keyboard_tip': 'Drag the blue box to choose the crop area; arrow keys nudge by 1px, Shift+arrow keys by 10px; mouse wheel zooms',
+        'preset_save_tip': 'Save the current edited image (crop and adjustments) as a preset for quick switching later',
+        'preset_load_tip': 'Load the selected preset into the editor and write it to the cache for its type',
+        'preset_delete_tip': 'Delete the selected preset (does not affect the current cache)',
+        'preset_name_title': 'Save Preset',
+        'preset_name_label': 'Preset name:',
+        'preset_name_empty': 'Preset name cannot be empty',
+        'preset_overwrite_confirm': 'A preset named "{}" already exists. Overwrite it?',
+        'preset_saved': 'Preset saved: {}',
+        'preset_loaded': 'Preset loaded: {} (adjust and confirm crop again if needed)',
+        'preset_delete_confirm': 'Delete preset "{}"?',
+        'preset_deleted': 'Preset deleted: {}',
+        'preset_no_image': 'No image to save. Please select and crop an image first.',
+        'preset_no_selection': 'Please select a preset from the list first',
+        'preset_save_failed': 'Failed to save preset: {}',
+        'preset_load_failed': 'Failed to load preset: {}',
+        'preset_delete_failed': 'Failed to delete preset: {}',
         'btn_next_step': ' Next',
         'btn_crop_ok': ' Confirm Crop',
         'tip_must_enter_guild': "<span style='color:red; font-weight:bold;'>Note: Make sure to enter the guild before proceeding.</span>",
@@ -448,6 +568,16 @@ _TRANSLATIONS = {
         'msg_image_process_failed': 'Error processing image:\n{}\n\nError: {}',
         'msg_image_load_title': 'Image Load Failed',
         'msg_image_process_title': 'Image Process Failed',
+        'msg_image_too_large': 'Image exceeds the safety limit (decompression bomb protection): {}',
+
+        # Backup restore status messages
+        'bak_err_orig_missing': 'Original path not found: {}',
+        'bak_err_pkg_missing': 'Cannot locate the original PKG path',
+        'bak_err_bak_missing': 'Backup file not found',
+        'bak_err_state_unreadable': 'Cannot read the target file state',
+        'bak_err_modified': 'Target file was modified externally (the game may have updated); skipped to avoid overwriting it',
+        'bak_err_verify': 'Restored file failed verification',
+        'bak_err_legacy': 'Legacy backup without a manifest record; not overwritten automatically (use the Restore button)',
 
         # File dialogs
         'file_select_card': 'Select Card Image',
@@ -584,10 +714,65 @@ _TRANSLATIONS = {
         'not_selected': '未選択',
 
         # 編集タブ
-        'btn_import_card': ' 名刺画像を選択',
-        'btn_import_avatar': ' アバター画像を選択',
+        'btn_import_card': ' 名刺',
+        'btn_import_card_tip': '名刺に使用する画像を選択',
+        'btn_import_avatar': ' アバター',
+        'btn_import_avatar_tip': 'アバターに使用する画像を選択',
         'btn_reset_pos': ' 位置リセット',
         'btn_reset_img': ' 画像リセット',
+        'edit_color_comp_hint': '色味補正',
+        'edit_color_comp_tip': 'チェックすると書き込み前に画像へ逆補正（Bloom 反転を含む）を適用し、ゲーム内後処理による色ずれ・暗部の持ち上がり・ハイライト圧縮を打ち消します。オフにすると原図をそのまま書き込み、比較できます',
+        'btn_ingame_preview': 'プレビュー',
+        'btn_ingame_preview_tip': '撮影アイテムを消費せずに、書き込み後のゲーム内結果をオフラインでプレビューします',
+        'ingame_title': 'ゲーム内結果プレビュー',
+        'ingame_mode': '対象：{}（{}x{}）',
+        'ingame_target': '対象：',
+        'ingame_mode_tip': 'プレビュー対象（名刺/アバター）を切り替えます。現在の切り抜きまたは保存済みキャッシュを使用します',
+        'ingame_no_source_for_mode': '{}の切り抜き画像がまだありません。先にメイン画面で画像を選択し、切り抜きを確定してください。',
+        'ingame_chk_comp': 'ゲーム内補正を有効化（Bloom 反転を含む）',
+        'ingame_chk_bloom': 'Bloom モデルを有効化',
+        'ingame_bloom_scale': 'Bloom 強度：',
+        'ingame_bloom_scale_tip': '1.0 が校正値。小さくすると暗部が暗く、大きくすると明るくなります',
+        'ingame_limit': 'ハイライト上限：',
+        'ingame_limit_tip': 'この値を超えるハイライトを比例縮小します（色相を保持）。255 で無効',
+        'ingame_panel_src': '① 処理後の元画像',
+        'ingame_panel_written': '② 書き込みテクスチャ（事前補正）',
+        'ingame_panel_sim': '③ ゲーム内予測結果',
+        'ingame_stats': '{}x{} | 平均 {} | 最大 {}',
+        'ingame_summary': '予測 vs 元画像：平均差 {} | MAE {} | RMSE {}',
+        'ingame_note': 'ゲームの出力上限は約 R231/G224/B223 で、純白は約 222 の中性グレーに圧縮されます。プレビューはオフラインモデルの予測です。提出前にゲーム内プレビューを確認し、アイテムの消費を抑えてください。',
+        'ingame_save_sim': '予測画像を保存',
+        'ingame_save_written': '書き込みテクスチャを保存',
+        'ingame_save_title_sim': '予測画像を保存',
+        'ingame_save_title_written': '書き込みテクスチャを保存',
+        'ingame_saved': '保存しました：{}',
+        'ingame_no_image': 'プレビューする前に、画像を選択して切り抜く（または切り抜きを確定する）必要があります',
+        'ingame_computing': '計算中…',
+        'preset_label': 'プリセット:',
+        'preset_load': '読み込み',
+        'preset_save': '保存',
+        'preset_delete': '削除',
+        'preset_none': '（プリセットなし）',
+        'preset_placeholder': '（プリセット未選択）',
+        'preset_item_format': '[{}] {}',
+        'preset_combo_tip': 'プリセットを選択して「読み込み」を押すと、対応する種類に切り替えてキャッシュに書き込みます。\n一覧を開いている間、項目にカーソルを合わせると右下のサムネイルにプレビューが表示されます。\n保存場所：{}',
+        'crop_keyboard_tip': '青い枠をドラッグして切り抜き位置を選択。矢印キーで 1px、Shift+矢印キーで 10px 微調整、ホイールでズーム',
+        'preset_save_tip': '現在編集中の画像（切り抜きと色調整を含む）をプリセットとして保存します',
+        'preset_load_tip': '選択したプリセットをエディターに読み込み、対応する種類のキャッシュに書き込みます',
+        'preset_delete_tip': '選択したプリセットを削除します（現在のキャッシュには影響しません）',
+        'preset_name_title': 'プリセットを保存',
+        'preset_name_label': 'プリセット名：',
+        'preset_name_empty': 'プリセット名は空にできません',
+        'preset_overwrite_confirm': '同じ名前のプリセット「{}」が存在します。上書きしますか？',
+        'preset_saved': 'プリセットを保存しました：{}',
+        'preset_loaded': 'プリセットを読み込みました：{}（必要なら調整して切り抜きを再確定してください）',
+        'preset_delete_confirm': 'プリセット「{}」を削除しますか？',
+        'preset_deleted': 'プリセットを削除しました：{}',
+        'preset_no_image': '保存できる画像がありません。先に画像を選択して切り抜いてください。',
+        'preset_no_selection': '先に一覧からプリセットを選択してください',
+        'preset_save_failed': 'プリセットの保存に失敗しました：{}',
+        'preset_load_failed': 'プリセットの読み込みに失敗しました：{}',
+        'preset_delete_failed': 'プリセットの削除に失敗しました：{}',
         'btn_next_step': ' 次へ',
         'btn_crop_ok': ' 切り抜き確定',
         'tip_must_enter_guild': "<span style='color:red; font-weight:bold;'>注意：必ずギルドに入ってから次へ進んでください。</span>",
@@ -667,6 +852,16 @@ _TRANSLATIONS = {
         'msg_image_process_failed': '画像処理エラー:\n{}\n\nエラー: {}',
         'msg_image_load_title': '画像読込失敗',
         'msg_image_process_title': '画像処理失敗',
+        'msg_image_too_large': '画像サイズが安全上限を超えています（展開サイズ保護）: {}',
+
+        # バックアップ復元の状態説明
+        'bak_err_orig_missing': '元のパスが存在しません: {}',
+        'bak_err_pkg_missing': '元の PKG パスを特定できません',
+        'bak_err_bak_missing': 'バックアップファイルが存在しません',
+        'bak_err_state_unreadable': '対象ファイルの状態を読み取れません',
+        'bak_err_modified': '対象ファイルが外部で変更されています（ゲーム更新の可能性）。上書きを避けるためスキップしました',
+        'bak_err_verify': '復元後のファイル検証が一致しません',
+        'bak_err_legacy': '旧バージョンのバックアップにマニフェスト記録がないため自動上書きしません（復元ボタンで処理できます）',
 
         # ファイルダイアログ
         'file_select_card': '名刺画像を選択',
@@ -770,21 +965,21 @@ _CARD_STEPS_TEXTS = {
         {'text': '1.进入协会并站在拍照点位。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
         {'text': '2.选中"拍名片"后按F进入界面。在角色动作中选择「坐下」坐下后点击暂停动作。随后在背景中选中我们要自定义的图片。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
         {'text': '3.游戏窗口变得更细长后，回到游戏，拖动鼠标将橙色的摄像框向上拖到最顶端。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
-        {'text': '4.游戏窗口分辨率发生变化后，再次手动上下随意拖动一下橙色摄像框，<span style="color:red;">否则名片会无法正常显示。</span>拖动完毕后按 V 拍照。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
+        {'text': '4.游戏窗口分辨率发生变化后，再次手动上下随意拖动一下橙色摄像框，<span style="color:red;">否则名片会无法正常显示。</span>拖动完毕后按 Z 或 V 键拍照。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
         {'text': '5.名片已更改完毕。点击确认上传即可。', 'hint': '完成后点击「下一步」完成流程。', 'hint_color': 'green'},
     ],
     'en': [
         {'text': '1. Enter the guild and stand at the photo spot.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
         {'text': '2. Select "Take Profile Card", press F to enter. Choose the "Sit" pose and pause it. Then select the background image to customize.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
         {'text': '3. After the window becomes tall and narrow, go back to the game and drag the orange camera frame to the very top.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
-        {'text': '4. After the resolution changes, <span style="color:red;">manually drag the orange camera frame up and down a bit, otherwise the card will not display correctly.</span> Then press V to take a photo.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
+        {'text': '4. After the resolution changes, <span style="color:red;">manually drag the orange camera frame up and down a bit, otherwise the card will not display correctly.</span> Then press Z or V to take a photo.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
         {'text': '5. Card replacement is complete. Click confirm to upload.', 'hint': 'Click "Next" to finish.', 'hint_color': 'green'},
     ],
     'ja': [
         {'text': '1. ギルドに入り、撮影スポットに立つ。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '2. 「プロフィールカード撮影」を選択し、Fキーで入力。「座る」ポーズを選択して一時停止。カスタマイズしたい背景画像を選択。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '3. ウィンドウが細長くなったら、ゲームに戻り、オレンジ色の撮影フレームを一番上までドラッグ。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
-        {'text': '4. 解像度が変更されたら、<span style="color:red;">オレンジ色の撮影フレームを上下にドラッグしてください。そうしないとカードが正しく表示されません。</span>その後Vキーで撮影。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
+        {'text': '4. 解像度が変更されたら、<span style="color:red;">オレンジ色の撮影フレームを上下にドラッグしてください。そうしないとカードが正しく表示されません。</span>その後 Z または V キーで撮影。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '5. 名刺の変更が完了しました。アップロードを確認してください。', 'hint': '「次へ」をクリックして完了。', 'hint_color': 'green'},
     ],
 }
@@ -793,19 +988,19 @@ _AVATAR_STEPS_TEXTS = {
     'zh': [
         {'text': '1.进入协会并站在拍照点位。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
         {'text': '2.选中"拍头像"后按F进入界面。在角色动作中选择「坐下」坐下后点击暂停动作。随后在背景中选中我们要自定义的图片。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
-        {'text': '3.拖动橙色摄像框到合适的位置后，按 V 拍照。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
+        {'text': '3.拖动橙色摄像框到合适的位置后，按 Z 或 V 键拍照。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
         {'text': '4.头像已更改完毕。点击确认上传即可。', 'hint': '完成后点击「下一步」完成流程。', 'hint_color': 'green'},
     ],
     'en': [
         {'text': '1. Enter the guild and stand at the photo spot.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
         {'text': '2. Select "Take Avatar", press F to enter. Choose the "Sit" pose and pause it. Then select the background image to customize.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
-        {'text': '3. Drag the orange camera frame to the desired position, then press V to take a photo.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
+        {'text': '3. Drag the orange camera frame to the desired position, then press Z or V to take a photo.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
         {'text': '4. Avatar replacement is complete. Click confirm to upload.', 'hint': 'Click "Next" to finish.', 'hint_color': 'green'},
     ],
     'ja': [
         {'text': '1. ギルドに入り、撮影スポットに立つ。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '2. 「アバター撮影」を選択し、Fキーで入力。「座る」ポーズを選択して一時停止。カスタマイズしたい背景画像を選択。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
-        {'text': '3. オレンジ色の撮影フレームを適切な位置にドラッグし、Vキーで撮影。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
+        {'text': '3. オレンジ色の撮影フレームを適切な位置にドラッグし、Z または V キーで撮影。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '4. アバターの変更が完了しました。アップロードを確認してください。', 'hint': '「次へ」をクリックして完了。', 'hint_color': 'green'},
     ],
 }
@@ -868,15 +1063,17 @@ _TUTORIAL_HTML = {
 <h3>第三步：编辑图片</h3>
 <p style="color:red;"><b>注意！请务必先打开游戏进入协会，再进行下面的步骤，否则加载页面会卡死。</b></p>
 <p>切换到「编辑图片」选项卡：<br>
-1. 点击「选择名片图片」或「选择头像图片」，选择你想要的图片<br>
-2. 在左侧预览区按住蓝色选框内部拖动，可移动选框位置；用滚轮或缩放滑块调整框内大小范围<br>
-3. 拖动选框外的区域可以平移图片，选框保持不动（选框会始终保持在图片范围内）<br>
-4. 可以调节亮度、对比度、饱和度、色温来微调效果<br>
-5. 每项调节旁的 +/- 按钮可微调<br>
-6. 点击「复位图片」可重置位置和缩放，「重置图片」可恢复调节参数<br>
-7. 点击预览框可弹出大图预览窗口，调整参数时实时更新<br>
-8. 点击「确认裁剪」保存<br>
-9. 裁剪完成后点击「下一步」</p>
+1. 点击「选择名片」或「选择头像」，选择你想要的图片<br>
+2. 在预览区按住蓝色选框内部拖动可移动选框；拖动选框外的区域可平移图片（图片平移时选框保持不动）<br>
+3. 方向键可微调蓝色选框位置（1 像素），Shift + 方向键移动 10 像素；滚轮或缩放滑块调整选框大小<br>
+4. 调节亮度、对比度、饱和度、色温改善观感，每项右侧的 +/- 按钮可继续微调<br>
+5. 「复位图片」重置位置与缩放，「重置图片」恢复调色参数<br>
+6. 勾选「对齐游戏内色调」（默认开启）：写包前会对图片做反向色彩补偿（含 Bloom 反演），抵消游戏内后处理造成的偏色、暗部抬亮和高光压缩；取消勾选则写入原图，便于对比<br>
+7. 点击「效果预览」可离线查看写入游戏后的效果：左栏为处理后源图、中栏为实际写入的预补偿贴图、右栏为预测的游戏内效果；弹窗内可切换名片/头像、调整 Bloom 强度与高光上限，并可保存图片（不消耗拍照道具）<br>
+8. 预设：点击「保存为预设」保存当前裁剪结果与调色参数（只保存裁剪后的图，不保存原始大图），之后在「预设」下拉框选中并点「载入预设」即可载入；「删除预设」用于清理不需要的预设；展开预设列表时，鼠标指向某个预设会在右下角预览其效果<br>
+9. 点击右下角预览框可弹出大图预览窗口，调整参数时实时更新<br>
+10. 点击「确认裁剪」保存裁剪结果<br>
+11. 裁剪完成后点击「下一步」</p>
 
 <h3>第四步：更换操作</h3>
 <p>切换到「更换操作」选项卡：<br>
@@ -892,6 +1089,7 @@ _TUTORIAL_HTML = {
 <h3>注意事项</h3>
 <p>- 替换前请确保已进入协会场景<br>
 - 请勿在替换过程中切换场景或关闭游戏<br>
+- 提交前可先用「效果预览」确认游戏内效果，避免浪费拍照道具<br>
 - 如遇问题，点击「还原」按钮可恢复原始文件<br>
 - 退出程序时会自动还原备份</p>
 """,
@@ -911,15 +1109,17 @@ Results are auto-assigned as card and avatar, shown in the table below.</p>
 <h3>Step 3: Edit Image</h3>
 <p style="color:red;"><b>Important! Launch the game and enter the guild BEFORE this step, or the loading screen will freeze.</b></p>
 <p>Switch to the "Edit Image" tab:<br>
-1. Click "Select Card Image" or "Select Avatar Image" to choose your image<br>
-2. Drag inside the blue selection box to move it; use the mouse wheel or zoom slider to adjust framing size<br>
-3. Drag outside the selection box to pan the image (box stays fixed and constrained to the image)<br>
-4. Adjust brightness, contrast, saturation, and color temperature<br>
-5. Use +/- buttons for fine adjustment<br>
-6. Click "Reset Position" to reset position/zoom, "Reset Image" to restore parameters<br>
-7. Click the preview area for a large preview window (real-time updates)<br>
-8. Click "Confirm Crop" to save<br>
-9. After cropping, click "Next"</p>
+1. Click "Card" or "Avatar" to choose your image<br>
+2. Drag inside the blue selection box to move it; drag outside the box to pan the image (the box stays fixed)<br>
+3. Arrow keys nudge the blue box by 1px (Shift + arrow keys by 10px); the mouse wheel or zoom slider resizes the box<br>
+4. Adjust brightness, contrast, saturation and color temperature; the +/- buttons give finer steps<br>
+5. "Reset Pos" resets position and zoom, "Reset Img" restores the color parameters<br>
+6. Keep "Match tone" checked (default): the image is pre-compensated (including Bloom inversion) before writing to the package, cancelling the in-game post-processing color shift, shadow lift and highlight compression; uncheck to write the raw image for comparison<br>
+7. Click "Preview" to check the in-game result offline: left = processed source, middle = the pre-compensated texture actually written, right = predicted in-game result. Inside the dialog you can switch Card/Avatar, tune Bloom strength and the highlight limit, and save images without consuming photo items<br>
+8. Presets: click "Save preset" to store the current cropped result and color settings (only the cropped image is stored, never the original large file); pick it in the "Preset" list and click "Load preset" to load it later. "Delete preset" removes one; hovering a preset in the open list previews it in the bottom-right thumbnail<br>
+9. Click the preview area at the bottom right for a large real-time preview window<br>
+10. Click "Confirm Crop" to save the crop<br>
+11. After cropping, click "Next"</p>
 
 <h3>Step 4: Apply Changes</h3>
 <p>Switch to the "Apply Changes" tab:<br>
@@ -935,6 +1135,7 @@ Results are auto-assigned as card and avatar, shown in the table below.</p>
 <h3>Notes</h3>
 <p>- Make sure you've entered the guild before replacing<br>
 - Do not switch scenes or close the game during replacement<br>
+- Use "Preview" before submitting to check the in-game result and avoid wasting photo items<br>
 - Click "Restore" to recover original files if issues occur<br>
 - Backups are automatically restored on exit</p>
 """,
@@ -954,15 +1155,17 @@ Results are auto-assigned as card and avatar, shown in the table below.</p>
 <h3>ステップ 3：画像の編集</h3>
 <p style="color:red;"><b>重要！先にゲームを起動してギルドに入ってからこのステップを行ってください。そうしないとロード画面がフリーズします。</b></p>
 <p>「画像編集」タブに切り替え：<br>
-1. 「名刺画像を選択」または「アバター画像を選択」をクリック<br>
-2. プレビューエリアの青い選択枠をドラッグして切り抜き範囲を調整<br>
-3. 選択枠の外側をドラッグして画像を移動（選択枠は固定）<br>
-4. 明るさ、コントラスト、彩度、色温度を調整<br>
-5. +/- ボタンで微調整<br>
-6. 「位置リセット」で位置/ズームをリセット、「画像リセット」でパラメータを復元<br>
-7. プレビューエリアをクリックで拡大プレビュー（リアルタイム更新）<br>
-8. 「切り抜き確定」をクリックして保存<br>
-9. 切り抜き後、「次へ」をクリック</p>
+1. 「名刺」または「アバター」をクリックして画像を選択<br>
+2. 青い選択枠の内側をドラッグすると枠が移動し、外側をドラッグすると画像が移動します（枠は固定）<br>
+3. 方向キーで青い枠を 1 ピクセルずつ微調整（Shift + 方向キーで 10 ピクセル）。ホイールまたはズームスライダーで枠のサイズを調整<br>
+4. 明るさ、コントラスト、彩度、色温度を調整。各項目の +/- ボタンでさらに微調整できます<br>
+5. 「位置リセット」で位置とズームを、「画像リセット」で色パラメータを初期化<br>
+6. 「色味補正」（既定でオン）をチェックすると、書き込み前に逆補正（Bloom 反転を含む）を行い、ゲーム内後処理による色ずれ・暗部の持ち上がり・ハイライト圧縮を打ち消します。オフにすると原図をそのまま書き込みます<br>
+7. 「プレビュー」でゲーム内結果をオフライン確認できます：左＝処理後の元画像、中央＝実際に書き込む事前補正テクスチャ、右＝予測されるゲーム内結果。ウィンドウ内で名刺/アバターの切り替え、Bloom 強度とハイライト上限の調整、画像の保存が可能です（撮影アイテムは消費しません）<br>
+8. プリセット：「保存」で現在の切り抜き結果と色設定を保存し（保存されるのは切り抜き後の画像のみで、元の大容量ファイルは保存しません）、一覧から選んで「読み込み」で読み込めます。「削除」で不要なプリセットを削除。一覧を開いて項目にカーソルを合わせると右下にプレビューが表示されます<br>
+9. 右下のプレビューエリアをクリックすると拡大プレビューが開きます（リアルタイム更新）<br>
+10. 「切り抜き確定」で保存<br>
+11. 切り抜き後、「次へ」をクリック</p>
 
 <h3>ステップ 4：交換作業</h3>
 <p>「交換作業」タブに切り替え：<br>
@@ -978,6 +1181,7 @@ Results are auto-assigned as card and avatar, shown in the table below.</p>
 <h3>注意事項</h3>
 <p>- 交換前にギルドシーンに入っていることを確認<br>
 - 交換中にシーンを切り替えたりゲームを閉じないでください<br>
+- 提出前に「プレビュー」でゲーム内の仕上がりを確認すると、撮影アイテムの無駄遣いを防げます<br>
 - 問題があれば「復元」ボタンで元のファイルを復元<br>
 - 終了時にバックアップを自動復元</p>
 """,
@@ -1006,6 +1210,9 @@ A. 可能是替换后还原功能出问题了，请在WEGAME手动点击修复�
 <p><b>Q. 为什么替换出来的名片拍出来是灰色的？</b><br>
 A. 未在向上拖动完橙色取相框后的下一步再次上下拖动一下取相框，请认真看提示。</p>
 
+<p><b>Q. 为什么替换后游戏内偏亮/偏色，或者白底图过曝？</b><br>
+A. 游戏会对名片和头像做额外的后处理（Bloom 泛光、色彩分级、高光压缩），所以原图直接写进去会变样。程序现在默认勾选「对齐游戏内色调」，写入前会做反向补偿；如果仍有偏差，可以点「效果预览」对比预测效果后再重新裁剪替换。</p>
+
 <p><b>Q. 国服之外的比如国际服、港澳台服可以使用吗？</b><br>
 A. 理论上是没问题，可以试试，有问题就找我反馈。</p>
 """,
@@ -1030,6 +1237,9 @@ A. The restore function may have failed. Manually repair the game through Steam 
 <p><b>Q. Why is the card photo gray?</b><br>
 A. You didn't drag the orange camera frame up and down in Step 4. Follow the instructions carefully.</p>
 
+<p><b>Q. Why does the result look brighter, shifted in color, or blown out on white backgrounds?</b><br>
+A. The game applies extra post-processing to cards and avatars (Bloom, color grading, highlight compression), so raw images change on screen. "Match tone" is now enabled by default and pre-compensates the image before writing. If it still looks off, use "Preview" to compare the predicted result before cropping and replacing again.</p>
+
 <p><b>Q. Can I use this on international, TW, HK/Macau servers?</b><br>
 A. Theoretically yes. Try it and report any issues.</p>
 """,
@@ -1053,6 +1263,9 @@ A. 復元機能に問題があった可能性があります。Steamやゲーム
 
 <p><b>Q. カード写真がグレーになるのはなぜ？</b><br>
 A. ステップ4でオレンジ色の撮影フレームを上下にドラッグしていません。指示に従ってください。</p>
+
+<p><b>Q. 置換後に明るすぎる・色がおかしい・白背景が白飛びするのはなぜ？</b><br>
+A. ゲームは名刺とアバターに追加の後処理（Bloom、カラーグレーディング、ハイライト圧縮）を適用するため、原図をそのまま書き込むと見た目が変わります。現在は「色味補正」が既定でオンになっており、書き込み前に逆補正を行います。それでもずれる場合は「プレビュー」で予測結果を確認してから切り抜き直してください。</p>
 
 <p><b>Q. 国際サーバーや台湾、香港/澳門サーバーでも使えますか？</b><br>
 A. 理論上は可能です。試して問題があれば報告してください。</p>

@@ -88,7 +88,7 @@ def show_tutorial_dialog(parent):
     def _factory():
         return _build_info_dialog(
             parent, t('dialog_tutorial_title'), get_tutorial_html(), IMAGE_TUTORIAL,
-            (500, 500), "#3498db", modal=False,
+            (580, 620), "#3498db", modal=False,
         )
     return _show_singleton_dialog('tutorial', parent, _factory)
 

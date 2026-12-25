@@ -189,6 +189,13 @@ excludes_list = [
     'PIL.ImtImagePlugin',
     'PIL.IptcImagePlugin',
     'PIL.McIdasImagePlugin',
+    # zstandard: fsspec/compression.py 里是 try/except ImportError 的可选导入, 项目不使用 zstd 压缩包
+    'zstandard',
+    # fsspec/callbacks.py 函数内 `from tqdm import tqdm` 会被静态分析跟进, 进而拖入
+    # tqdm -> tqdm.gui -> matplotlib 全家桶(contourpy/kiwisolver/dateutil/certifi 等约 4MB)
+    # 项目不使用 TqdmCallback 与 matplotlib, 明确排除:
+    'tqdm',
+    'matplotlib',
     # 其他无用模块
     'pydoc_data',
     'pdb',
@@ -244,8 +251,25 @@ exclude_bin_names = {
     'qtqmlplugin.dll',
     'qsvg.dll',             # imageformats SVG 插件（Qt5Svg.dll 已排除，此插件无效）
     'qsvgicon.dll',         # iconengines SVG 插件（Qt5Svg.dll 已排除，此插件无效）
+    'Qt5WebSockets.dll',    # Qt WebSockets（项目不使用）
+    # 多余 Qt 插件：项目图片处理全走 Pillow，Qt 只加载 png(内置)/ico(保留 qico.dll)
+    'qgif.dll',
+    'qicns.dll',
+    'qjpeg.dll',
+    'qtga.dll',
+    'qtiff.dll',
+    'qwbmp.dll',
+    'qwebp.dll',
+    'qtuiotouchplugin.dll',      # 触摸输入插件（桌面端不需要）
+    'qxdgdesktopportal.dll',     # Linux 桌面门户主题插件
 }
-a.binaries = [b for b in a.binaries if os.path.basename(b[0]).lower() not in exclude_bin_names]
+# 统一转小写比较：集合里的 Qt5Quick.dll 等名字含大写，之前直接用 basename.lower() 比较导致未生效
+exclude_bin_names_lower = {n.lower() for n in exclude_bin_names}
+a.binaries = [b for b in a.binaries if os.path.basename(b[0]).lower() not in exclude_bin_names_lower]
+
+# 过滤 Qt 自带翻译文件（约 1.5MB）：项目文案全部来自 i18n.py，未使用 QTranslator
+a.datas = [d for d in a.datas
+           if 'translations' not in str(d[0]).replace('\\', '/').lower()]
 
 pyz = PYZ(a.pure)
 

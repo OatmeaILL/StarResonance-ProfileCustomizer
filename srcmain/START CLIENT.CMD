@@ -14,7 +14,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-python -c "import PyQt5, PIL, UnityPy, psutil" >nul 2>nul
+python -c "import PyQt5, PIL, UnityPy, psutil, numpy" >nul 2>nul
 if errorlevel 1 (
     echo [ERROR] Missing dependencies. Install them with:
     echo         python -m pip install -r requirements.txt
