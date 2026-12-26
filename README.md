@@ -149,3 +149,11 @@ pyinstaller build_spec.spec
 - 麦片 & GLM5.2
 - GitHub: [OatmeaILL](https://github.com/OatmeaILL)
 - 8 级活跃协会【瑝珑】，编号 40384
+
+## 引用与署名
+
+如果你在项目中使用了本项目的代码（无论全部还是部分，包括修改后的版本），请保留原始版权与许可声明，并在你的项目中注明本仓库地址：
+
+<https://github.com/OatmeaILL/StarResonance-ProfileCustomizer>
+
+感谢你的尊重，这也是让后来者能找到出处的最简单方式。

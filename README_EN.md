@@ -149,3 +149,11 @@ Released under the **MIT + No Capture License (MITNC-1.1)**. See [LICENSE](LICEN
 - OatmeaILL & GLM5.2
 - GitHub: [OatmeaILL](https://github.com/OatmeaILL)
 - Level 8 active guild【瑝珑】, ID: 40384
+
+## Attribution
+
+If you use any code from this project — in whole or in part, including modified versions — please keep the original copyright and license notices, and credit this repository in your project:
+
+<https://github.com/OatmeaILL/StarResonance-ProfileCustomizer>
+
+Thanks for the respect — it is also the simplest way to help people after you find the source.

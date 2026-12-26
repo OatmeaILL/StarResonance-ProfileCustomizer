@@ -149,3 +149,11 @@ pyinstaller build_spec.spec
 - OatmeaILL & GLM5.2
 - GitHub: [OatmeaILL](https://github.com/OatmeaILL)
 - レベル 8 活発ギルド【瑝珑】、ID: 40384
+
+## クレジット
+
+本プロジェクトのコードを（全部でも一部でも、改変後のバージョンでも）使用する場合は、元の著作権表示とライセンス表記を保持したうえで、お使いのプロジェクトに以下のリポジトリアドレスを明記してください：
+
+<https://github.com/OatmeaILL/StarResonance-ProfileCustomizer>
+
+お配慮いただけると幸いです。後から使われた方が出自をたどれるよう、という意味でもお願いします。
