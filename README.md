@@ -225,6 +225,13 @@ pyinstaller build_spec.spec       # 产物在 srcmain/dist/ 下
 
 ## 更新日志
 
+### 1.1.1
+
+**客户端**
+- 界面与交互优化：浅色主题、自定义标题栏、统一弹窗、设置页面重做、教程重写
+- 预设改为选中后立即载入；导入新图片后会清除旧裁剪缓存
+- 修复写包期间部分控件未锁定、手动分配数据包可重复、消息弹窗首帧透明等问题
+
 ### 1.1.0
 
 **客户端**
@@ -489,6 +496,13 @@ pyinstaller build_spec.spec       # output in srcmain/dist/
 ---
 
 ## Changelog
+
+### 1.1.1
+
+**Client**
+- UI and interaction improvements: light theme, custom title bar, unified dialogs, redesigned settings page, rewritten tutorial
+- Presets now load immediately when selected; importing a new image clears the old crop cache
+- Fixed controls remaining active while writing packages, duplicate manual package assignment, and blank first paint of message dialogs
 
 ### 1.1.0
 
@@ -757,6 +771,13 @@ pyinstaller build_spec.spec       # 出力先は srcmain/dist/
 ---
 
 ## 更新履歴
+
+### 1.1.1
+
+**クライアント**
+- UI と操作の改善：ライトテーマ、カスタムタイトルバー、統一ダイアログ、設定画面の刷新、チュートリアルの書き直し
+- プリセットは選択すると即座に読み込まれるように変更；新しい画像をインポートすると古い切り抜きキャッシュを削除
+- 修正：書き込み中に一部コントロールが操作可能な問題、手動データパッケージ割り当ての重複、メッセージダイアログの初回描画が透明になる問題
 
 ### 1.1.0
 

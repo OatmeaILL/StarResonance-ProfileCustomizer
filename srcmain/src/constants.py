@@ -6,7 +6,7 @@
 本文件仅保留与语言无关的配置常量。
 """
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 
 GAME_PROCESS_NAMES = {
     'star.exe', 'startw.exe', 'starhk.exe', 'starjp.exe',
