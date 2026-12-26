@@ -14,49 +14,21 @@ from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QImage, QPixmap
 from PyQt5.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFrame,
-    QGroupBox, QHBoxLayout, QLabel, QMessageBox, QPushButton, QSizePolicy,
+    QGroupBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
     QSpinBox, QVBoxLayout,
 )
 
 from .color_sim import compute_stats, preview_pipeline
 from .i18n import t
+from .message_dialog import show_info
+from .title_bar import WindowResizeGrips, setup_frameless_dialog
+from . import theme
 
 
-_DIALOG_QSS = """
-QDialog { background-color: #232323; }
-QLabel { color: #e6e6e6; }
-QGroupBox {
-    color: #e6e6e6; font-weight: bold;
-    border: 1px solid #555; border-radius: 6px;
-    margin-top: 10px; padding-top: 14px;
-}
-QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; }
-QFrame#ingameBar {
-    background-color: #2e2e2e; border: 1px solid #444; border-radius: 6px;
-}
-QFrame#ingameSummary {
-    background-color: #2b2b2b; border: 1px solid #444; border-radius: 6px;
-}
-QCheckBox { color: #e6e6e6; spacing: 6px; }
-QDoubleSpinBox, QSpinBox, QComboBox {
-    background-color: #3a3a3a; color: #eeeeee;
-    border: 1px solid #555; border-radius: 4px; padding: 3px 6px;
-}
-QComboBox QAbstractItemView {
-    background-color: #2e2e2e; color: #eeeeee;
-    selection-background-color: #16a085;
-}
-QPushButton {
-    background-color: #444; color: #eee; font-weight: bold;
-    padding: 6px 14px; border-radius: 4px;
-}
-QPushButton:hover { background-color: #5a5a5a; }
-QPushButton#primary { background-color: #16a085; }
-QPushButton#primary:hover { background-color: #138d75; }
-"""
-
-_PANEL_IMG_QSS = "background-color: #1c1c1c; border: 1px solid #3f3f3f; border-radius: 4px;"
-_PANEL_STATS_QSS = "color: #b5b5b5; font-size: 11px;"
+_PANEL_IMG_QSS = (
+    f"background-color: {theme.SURFACE_ALT}; border: 1px solid {theme.BORDER}; border-radius: 6px;"
+)
+_PANEL_STATS_QSS = f"color: {theme.TEXT_SECONDARY}; font-size: 11px;"
 
 
 def _pil_to_pixmap(im):
@@ -78,7 +50,6 @@ class ColorPreviewDialog(QDialog):
         super().__init__(parent, Qt.Window)
         self.setAttribute(Qt.WA_DeleteOnClose, True)
         self.setWindowTitle(t('ingame_title'))
-        self.setStyleSheet(_DIALOG_QSS)
         self.setMinimumSize(900, 600)
         self.resize(1180, 760)
 
@@ -118,17 +89,17 @@ class ColorPreviewDialog(QDialog):
 
     # ---------- UI ----------
     def _build_ui(self):
-        root = QVBoxLayout(self)
-        root.setContentsMargins(14, 12, 14, 12)
+        root = setup_frameless_dialog(self, t('ingame_title'))
+        root.setContentsMargins(14, 10, 14, 12)
         root.setSpacing(10)
 
         header = QHBoxLayout()
         title = QLabel(t('ingame_title'))
-        title.setStyleSheet("font-size: 15px; font-weight: bold; color: #ffffff;")
+        title.setStyleSheet(f"font-size: 15px; font-weight: bold; color: {theme.TEXT};")
         header.addWidget(title)
         header.addStretch(1)
         lbl_target = QLabel(t('ingame_target'))
-        lbl_target.setStyleSheet("color: #cfcfcf;")
+        lbl_target.setStyleSheet(f"color: {theme.TEXT_SECONDARY};")
         header.addWidget(lbl_target)
         self.combo_mode = QComboBox()
         self.combo_mode.addItems([t('workflow_card'), t('workflow_avatar')])
@@ -138,12 +109,12 @@ class ColorPreviewDialog(QDialog):
         self.combo_mode.currentIndexChanged.connect(self._on_mode_changed)
         header.addWidget(self.combo_mode)
         self.lbl_mode = QLabel("")
-        self.lbl_mode.setStyleSheet("color: #9fd8c8; font-weight: bold;")
+        self.lbl_mode.setStyleSheet(f"color: {theme.ACCENT}; font-weight: bold;")
         header.addWidget(self.lbl_mode)
         root.addLayout(header)
 
         bar = QFrame()
-        bar.setObjectName("ingameBar")
+        bar.setObjectName("card")
         bar_layout = QHBoxLayout(bar)
         bar_layout.setContentsMargins(12, 8, 12, 8)
         bar_layout.setSpacing(14)
@@ -202,24 +173,24 @@ class ColorPreviewDialog(QDialog):
         root.addLayout(panels, 1)
 
         summary = QFrame()
-        summary.setObjectName("ingameSummary")
+        summary.setObjectName("card")
         sl = QVBoxLayout(summary)
         sl.setContentsMargins(12, 8, 12, 8)
         sl.setSpacing(4)
         self.lbl_summary = QLabel("")
         self.lbl_summary.setWordWrap(True)
-        self.lbl_summary.setStyleSheet("color: #e6e6e6; font-weight: bold;")
+        self.lbl_summary.setStyleSheet(f"color: {theme.TEXT}; font-weight: bold;")
         sl.addWidget(self.lbl_summary)
         note = QLabel(t('ingame_note'))
         note.setWordWrap(True)
-        note.setStyleSheet("color: #a9a9a9; font-size: 11px;")
+        note.setStyleSheet(f"color: {theme.TEXT_TERTIARY}; font-size: 11px;")
         sl.addWidget(note)
         root.addWidget(summary)
 
         bottom = QHBoxLayout()
         bottom.setSpacing(8)
         self.btn_save_sim = QPushButton(t('ingame_save_sim'))
-        self.btn_save_sim.setObjectName("primary")
+        theme.set_variant(self.btn_save_sim, 'primary')
         self.btn_save_sim.setMinimumHeight(36)
         self.btn_save_sim.clicked.connect(self._save_simulated)
         bottom.addWidget(self.btn_save_sim)
@@ -228,7 +199,7 @@ class ColorPreviewDialog(QDialog):
         self.btn_save_written.clicked.connect(self._save_written)
         bottom.addWidget(self.btn_save_written)
         self.lbl_status = QLabel("")
-        self.lbl_status.setStyleSheet("color: #9fd8c8;")
+        self.lbl_status.setStyleSheet(f"color: {theme.ACCENT};")
         # 状态文字（保存路径/异常信息）可能较长：忽略 sizeHint 以免挤压按钮，但占据中间剩余宽度以正常显示
         self.lbl_status.setSizePolicy(QSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred))
         self.lbl_status.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -238,6 +209,10 @@ class ColorPreviewDialog(QDialog):
         self.btn_close.clicked.connect(self.close)
         bottom.addWidget(self.btn_close)
         root.addLayout(bottom)
+
+        # 无边框对话框保留边缘缩放能力
+        self._resize_grips = WindowResizeGrips(self)
+        self._resize_grips.update()
 
     def _update_mode_label(self):
         w, h = self._source.size
@@ -259,13 +234,20 @@ class ColorPreviewDialog(QDialog):
             self.combo_mode.blockSignals(True)
             self.combo_mode.setCurrentIndex(0 if self._mode == 'card' else 1)
             self.combo_mode.blockSignals(False)
-            QMessageBox.information(self, t('tip'), t('ingame_no_source_for_mode').format(name))
+            show_info(self, t('tip'), t('ingame_no_source_for_mode').format(name))
             return
         self.set_source(img, new_mode)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if hasattr(self, '_resize_grips'):
+            self._resize_grips.update()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._resize_timer.start(60)
+        if hasattr(self, '_resize_grips'):
+            self._resize_grips.update()
 
     def closeEvent(self, event):
         self._shutdown_worker()

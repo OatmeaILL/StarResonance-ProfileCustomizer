@@ -2,11 +2,12 @@
 """图片裁剪编辑组件：选框拖拽、亮度/对比度/饱和度/色温调节、缩放平移"""
 
 from PyQt5.QtWidgets import QLabel, QWidget, QSizePolicy
-from PyQt5.QtCore import Qt, QRect, QPoint, QSize, pyqtSignal
-from PyQt5.QtGui import QFont, QColor, QPixmap, QImage, QPainter, QPen
+from PyQt5.QtCore import Qt, QRect, QRectF, QPoint, QSize, pyqtSignal
+from PyQt5.QtGui import QFont, QColor, QPixmap, QImage, QPainter, QPainterPath, QPen
 from PIL import Image, ImageEnhance
 
 from .debug import debug_log
+from . import theme
 
 # 图片目标尺寸常量
 CARD_WIDTH = 468
@@ -15,7 +16,7 @@ AVATAR_WIDTH = 468
 AVATAR_HEIGHT = 468
 
 # 缩略图尺寸范围
-THUMB_MIN_SIZE = 120
+THUMB_MIN_SIZE = 112
 THUMB_MAX_SIZE = 180
 
 # 预览/调色处理用的最大边长（仅用于屏幕预览；最终导出仍用全分辨率原图）
@@ -529,61 +530,76 @@ class ImageCropWidget(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        painter.fillRect(self.rect(), QColor(0x2D, 0x2D, 0x2D))
+        # 浅色圆角画布：与窗口浅灰底、白色卡片保持同一套视觉语言
+        outer = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        clip_path = QPainterPath()
+        clip_path.addRoundedRect(outer, 10, 10)
+        painter.fillPath(clip_path, QColor(theme.CANVAS))
+        painter.save()
+        painter.setClipPath(clip_path)
         scaled = self._get_display_pixmap()
-        if scaled is None:
-            painter.end()
-            return
-        painter.drawPixmap(self._img_rect, scaled)
-        overlay = QColor(0, 0, 0, 128)
-        inter = self._sel_rect.intersected(self._img_rect)
-        if inter.isEmpty():
-            painter.fillRect(self._img_rect, overlay)
-        else:
-            top_h = inter.top() - self._img_rect.top()
-            if top_h > 0:
-                painter.fillRect(QRect(self._img_rect.x(), self._img_rect.y(),
-                                       self._img_rect.width(), top_h), overlay)
-            bottom_y = inter.bottom() + 1
-            bottom_h = self._img_rect.bottom() - bottom_y + 1
-            if bottom_h > 0:
-                painter.fillRect(QRect(self._img_rect.x(), bottom_y,
-                                       self._img_rect.width(), bottom_h), overlay)
-            left_w = inter.left() - self._img_rect.left()
-            if left_w > 0:
-                painter.fillRect(QRect(self._img_rect.x(), inter.y(),
-                                       left_w, inter.height()), overlay)
-            right_x = inter.right() + 1
-            right_w = self._img_rect.right() - right_x + 1
-            if right_w > 0:
-                painter.fillRect(QRect(right_x, inter.y(),
-                                       right_w, inter.height()), overlay)
-        pen = QPen(SELECTION_COLOR, SELECTION_PEN_WIDTH, Qt.DashLine)
-        painter.setPen(pen)
+        if scaled is not None:
+            painter.drawPixmap(self._img_rect, scaled)
+            overlay = QColor(0, 0, 0, 128)
+            inter = self._sel_rect.intersected(self._img_rect)
+            if inter.isEmpty():
+                painter.fillRect(self._img_rect, overlay)
+            else:
+                top_h = inter.top() - self._img_rect.top()
+                if top_h > 0:
+                    painter.fillRect(QRect(self._img_rect.x(), self._img_rect.y(),
+                                           self._img_rect.width(), top_h), overlay)
+                bottom_y = inter.bottom() + 1
+                bottom_h = self._img_rect.bottom() - bottom_y + 1
+                if bottom_h > 0:
+                    painter.fillRect(QRect(self._img_rect.x(), bottom_y,
+                                           self._img_rect.width(), bottom_h), overlay)
+                left_w = inter.left() - self._img_rect.left()
+                if left_w > 0:
+                    painter.fillRect(QRect(self._img_rect.x(), inter.y(),
+                                           left_w, inter.height()), overlay)
+                right_x = inter.right() + 1
+                right_w = self._img_rect.right() - right_x + 1
+                if right_w > 0:
+                    painter.fillRect(QRect(right_x, inter.y(),
+                                           right_w, inter.height()), overlay)
+            pen = QPen(SELECTION_COLOR, SELECTION_PEN_WIDTH, Qt.DashLine)
+            painter.setPen(pen)
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRect(self._sel_rect)
+            pen2 = QPen(SELECTION_COLOR, CORNER_PEN_WIDTH)
+            painter.setPen(pen2)
+            r = self._sel_rect
+            painter.drawLine(r.topLeft(), r.topLeft() + QPoint(CORNER_LENGTH, 0))
+            painter.drawLine(r.topLeft(), r.topLeft() + QPoint(0, CORNER_LENGTH))
+            painter.drawLine(r.topRight(), r.topRight() + QPoint(-CORNER_LENGTH, 0))
+            painter.drawLine(r.topRight(), r.topRight() + QPoint(0, CORNER_LENGTH))
+            painter.drawLine(r.bottomLeft(), r.bottomLeft() + QPoint(CORNER_LENGTH, 0))
+            painter.drawLine(r.bottomLeft(), r.bottomLeft() + QPoint(0, -CORNER_LENGTH))
+            painter.drawLine(r.bottomRight(), r.bottomRight() + QPoint(-CORNER_LENGTH, 0))
+            painter.drawLine(r.bottomRight(), r.bottomRight() + QPoint(0, -CORNER_LENGTH))
+            painter.setFont(QFont(theme.font_family(), 9))
+            label = f"{self.target_w}x{self.target_h}"
+            # 兼容旧版 PyQt5（< 5.11）：horizontalAdvance 不存在时回退到 width
+            fm = painter.fontMetrics()
+            try:
+                label_w = fm.horizontalAdvance(label)
+            except AttributeError:
+                label_w = fm.width(label)
+            label_x = r.x() + (r.width() - label_w) // 2
+            label_y = r.y() - 5
+            # 半透明白底小标签：选框落在亮/暗画面上都能看清目标尺寸
+            pill = QRectF(label_x - 6, label_y - fm.ascent() - 2,
+                          label_w + 12, fm.height() + 2)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 215))
+            painter.drawRoundedRect(pill, 4, 4)
+            painter.setPen(QColor(0x33, 0x33, 0x33))
+            painter.drawText(label_x, label_y, label)
+        painter.restore()
+        painter.setPen(QPen(QColor(theme.BORDER), 1))
         painter.setBrush(Qt.NoBrush)
-        painter.drawRect(self._sel_rect)
-        pen2 = QPen(SELECTION_COLOR, CORNER_PEN_WIDTH)
-        painter.setPen(pen2)
-        r = self._sel_rect
-        painter.drawLine(r.topLeft(), r.topLeft() + QPoint(CORNER_LENGTH, 0))
-        painter.drawLine(r.topLeft(), r.topLeft() + QPoint(0, CORNER_LENGTH))
-        painter.drawLine(r.topRight(), r.topRight() + QPoint(-CORNER_LENGTH, 0))
-        painter.drawLine(r.topRight(), r.topRight() + QPoint(0, CORNER_LENGTH))
-        painter.drawLine(r.bottomLeft(), r.bottomLeft() + QPoint(CORNER_LENGTH, 0))
-        painter.drawLine(r.bottomLeft(), r.bottomLeft() + QPoint(0, -CORNER_LENGTH))
-        painter.drawLine(r.bottomRight(), r.bottomRight() + QPoint(-CORNER_LENGTH, 0))
-        painter.drawLine(r.bottomRight(), r.bottomRight() + QPoint(0, -CORNER_LENGTH))
-        painter.setPen(QColor(200, 200, 200))
-        painter.setFont(QFont("Microsoft YaHei", 9))
-        label = f"{self.target_w}x{self.target_h}"
-        # 兼容旧版 PyQt5（< 5.11）：horizontalAdvance 不存在时回退到 width
-        fm = painter.fontMetrics()
-        try:
-            label_w = fm.horizontalAdvance(label)
-        except AttributeError:
-            label_w = fm.width(label)
-        painter.drawText(r.x() + (r.width() - label_w) // 2,
-                         r.y() - 5, label)
+        painter.drawPath(clip_path)
         painter.end()
 
     def get_cropped_image(self, apply_adjustments=True):

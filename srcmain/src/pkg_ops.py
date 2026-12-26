@@ -427,7 +427,7 @@ def _restore_single(bak_dir, bak_name, record, config_path, game_path, force=Fal
         tmp_path = _make_temp_in_dir(target_dir, prefix='.pkg_restore_')
         try:
             shutil.copy2(bak_path, tmp_path)
-            mode = _atomic_replace_with_fallback(tmp_path, target_path)
+            _atomic_replace_with_fallback(tmp_path, target_path)
         finally:
             if os.path.exists(tmp_path):
                 try:
@@ -785,7 +785,7 @@ def apply_changes(tasks, progress_callback=None, log_callback=None, bak_dir=None
             meta_path = os.path.join(cdir, 'meta.pkg')
             if os.path.isfile(meta_path):
                 if backup_pkg(meta_path, bak_dir) is None:
-                    raise RuntimeError(f"备份 meta.pkg 失败，已中止修改")
+                    raise RuntimeError("备份 meta.pkg 失败，已中止修改")
                 meta_norm = os.path.normcase(os.path.abspath(meta_path))
                 touched_orig_paths[meta_norm] = os.path.abspath(meta_path)
 
@@ -846,12 +846,12 @@ def apply_changes(tasks, progress_callback=None, log_callback=None, bak_dir=None
             tmp_pkg = _make_temp_in_dir(os.path.dirname(pkg_path), prefix='.pkg_build_')
             try:
                 with open(tmp_pkg, 'wb') as out:
-                    def chunk_iter():
-                        for e in pkg.entries:
-                            if e.index in replacements:
-                                yield replacements[e.index]
+                    def chunk_iter(entries=pkg.entries, repl=replacements, data_view=mv):
+                        for e in entries:
+                            if e.index in repl:
+                                yield repl[e.index]
                             else:
-                                yield mv[e.offset:e.offset + e.size]
+                                yield data_view[e.offset:e.offset + e.size]
                     write_repacked_file(out, pkg.header, pkg.footer, chunk_iter(), len(pkg.entries))
                     os.fsync(out.fileno())
                 mode = _atomic_replace_with_fallback(tmp_pkg, pkg_path)

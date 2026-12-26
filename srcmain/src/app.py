@@ -7,11 +7,10 @@ import json
 import ctypes
 
 from PyQt5.QtWidgets import (
-    QApplication, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QDialog,
-    QComboBox, QFormLayout, QMessageBox
+    QApplication, QLabel, QPushButton, QHBoxLayout, QDialog, QComboBox,
 )
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont, QPixmap
+from PyQt5.QtGui import QPixmap
 
 from .constants import APP_VERSION, IMAGE_ABOUT
 from .i18n import (
@@ -21,10 +20,13 @@ from .i18n import (
 from .paths import (
     resource_path, user_data_dir, program_dir, cache_dir, migrate_legacy_data,
 )
-from .debug import _init_debug, _close_debug, debug_log, is_debug_enabled
+from .debug import _init_debug, _close_debug, debug_log
 from .win32_tools import HAS_WIN32, user32
 from .info_dialogs import show_tutorial_dialog
 from .main_window import MainWindow
+from .message_dialog import show_info
+from .title_bar import setup_frameless_dialog
+from . import theme
 
 
 def _show_language_select_dialog(app):
@@ -32,7 +34,9 @@ def _show_language_select_dialog(app):
     dlg = QDialog()
     dlg.setWindowTitle(t('lang_select_title'))
     dlg.setMinimumSize(360, 200)
-    layout = QVBoxLayout(dlg)
+    layout = setup_frameless_dialog(dlg, t('lang_select_title'))
+    layout.setContentsMargins(22, 12, 22, 18)
+    layout.setSpacing(12)
 
     img_path = resource_path(os.path.join('image', IMAGE_ABOUT))
     if os.path.exists(img_path):
@@ -53,10 +57,7 @@ def _show_language_select_dialog(app):
 
     btn_layout = QHBoxLayout()
     btn_ok = QPushButton(t('ok'))
-    btn_ok.setStyleSheet(
-        "QPushButton { background-color: #27ae60; color: white; font-weight: bold; "
-        "padding: 8px 24px; border-radius: 4px; }"
-    )
+    theme.set_variant(btn_ok, 'primary')
     btn_ok.clicked.connect(dlg.accept)
     btn_layout.addStretch()
     btn_layout.addWidget(btn_ok)
@@ -78,7 +79,9 @@ def _show_eula_dialog(app):
     dlg = QDialog()
     dlg.setWindowTitle(t('eula_title'))
     dlg.setMinimumSize(420, 380)
-    dlg_layout = QVBoxLayout(dlg)
+    dlg_layout = setup_frameless_dialog(dlg, t('eula_title'))
+    dlg_layout.setContentsMargins(16, 10, 16, 14)
+    dlg_layout.setSpacing(10)
 
     img_path = resource_path(os.path.join('image', IMAGE_ABOUT))
     if os.path.exists(img_path):
@@ -99,15 +102,9 @@ def _show_eula_dialog(app):
 
     btn_layout = QHBoxLayout()
     btn_yes = QPushButton(t('eula_agree'))
-    btn_yes.setStyleSheet(
-        "QPushButton { background-color: #27ae60; color: white; font-weight: bold; "
-        "padding: 8px 24px; border-radius: 4px; }"
-    )
+    theme.set_variant(btn_yes, 'success')
     btn_no = QPushButton(t('eula_disagree'))
-    btn_no.setStyleSheet(
-        "QPushButton { background-color: #e74c3c; color: white; font-weight: bold; "
-        "padding: 8px 24px; border-radius: 4px; }"
-    )
+    theme.set_variant(btn_no, 'danger')
     btn_layout.addStretch()
     btn_layout.addWidget(btn_yes)
     btn_layout.addWidget(btn_no)
@@ -180,7 +177,7 @@ def _warn_if_not_admin(window):
     if _is_running_as_admin():
         return
     debug_log("未以管理员权限运行，弹出提示")
-    QMessageBox.information(window, t('tip'), t('msg_not_admin'))
+    show_info(window, t('tip'), t('msg_not_admin'))
 
 
 def _setup_image_safety():
@@ -232,8 +229,7 @@ def run():
 
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    font = QFont("Microsoft YaHei", 9)
-    app.setFont(font)
+    theme.apply_theme(app)
 
     # 判断是否需要弹出语言选择窗口
     # 规则：只有当 config.json 中存在合法 language 字段时才跳过

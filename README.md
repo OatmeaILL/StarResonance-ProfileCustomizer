@@ -88,7 +88,7 @@ Profile & Avatar Customization Tool for Blue Protocol: Star Resonance (BPSR)
 7. 点击预览框可弹出**大图预览窗口**（非模态，可同时操作编辑器并实时更新）
 8. **「对齐游戏内色调」**（默认勾选）：写入前对图片做反向色彩补偿（含 Bloom 反演），抵消游戏内后处理造成的偏色、暗部抬亮与高光压缩；取消勾选则写入原图，便于对比
 9. **「效果预览」**：离线查看写入游戏后的效果（处理后源图 / 写入贴图 / 预测结果三栏对比），可在弹窗内切换名片与头像、调节 Bloom 强度与高光上限，并可保存图片，不消耗拍照道具
-10. **预设**：点击 **「保存为预设」** 保存当前裁剪结果与调色参数（只保存裁剪后的图，不保存原始大图）；在 **「预设」** 下拉框选中后点 **「载入预设」** 即可载入，**「删除预设」** 用于清理；展开列表时鼠标指向某个预设在右下角预览效果
+10. **预设**：点击 **「保存为预设」** 保存当前裁剪结果与调色参数（只保存裁剪后的图，不保存原始大图）；在 **「预设」** 下拉框中选中后**立即载入**（也可点 **「载入预设」** 重新载入），**「删除预设」** 用于清理；展开列表时鼠标指向某个预设在右下角预览效果
 11. 调整满意后，点击 **「确认裁剪」** 保存裁剪结果
 12. 点击 **「下一步」** 进入更换操作
 
@@ -233,7 +233,6 @@ pyinstaller build_spec.spec       # 产物在 srcmain/dist/ 下
 - 大幅提升大尺寸图片（相机原图）的裁剪与调色响应速度
 - 修复缩放窗口后裁剪选框位置漂移，以及重置调整后缩放状态不一致
 - 修复搜索中途停止后不自动分配与跳转的问题
-- 修复公告栏长时间运行后滚动卡顿
 - 修复调整游戏窗口时偶发长时间无响应
 - 其它稳定性优化
 
@@ -356,7 +355,7 @@ It replaces local game files to set your own images as in-game profile cards or 
 7. Click the preview area to open a **large preview window** (non-modal, real-time updates while editing)
 8. **"Match tone"** (checked by default): the image is pre-compensated (with Bloom inversion) before writing, cancelling the in-game post-processing color shift, shadow lift and highlight compression; uncheck to write the raw image for comparison
 9. **"Preview"**: check the in-game result offline (processed source / written texture / predicted result in three columns); switch Card/Avatar, tune Bloom strength and highlight limit, and save images without consuming photo items
-10. **Presets**: click **"Save preset"** to store the current cropped result and color settings (only the cropped image is stored); pick one in the **"Preset"** list and click **"Load preset"** to load it, **"Delete preset"** removes one; hovering a preset in the open list previews it in the bottom-right thumbnail
+10. **Presets**: click **"Save preset"** to store the current cropped result and color settings (only the cropped image is stored); pick one in the **"Preset"** list to load it immediately (or click **"Load preset"** to reload), **"Delete preset"** removes one; hovering a preset in the open list previews it in the bottom-right thumbnail
 11. When satisfied, click **"Confirm Crop"** to save
 12. Click **"Next"** to proceed to the replacement workflow
 
@@ -499,7 +498,6 @@ pyinstaller build_spec.spec       # output in srcmain/dist/
 - Much faster cropping and color adjustment for large images (camera originals)
 - Fixed crop selection drifting after resizing the window, and inconsistent zoom state after resetting adjustments
 - Fixed search results not being applied automatically after stopping a search midway
-- Fixed announcement bar scrolling stuttering after long uptime
 - Fixed occasional long freezes when resizing the game window
 - Other stability improvements
 
@@ -617,12 +615,12 @@ You are free to use, modify and redistribute this program; redistributions must 
    - **コントラスト**：同上
    - **彩度**：色の鮮やかさを調整、同上
    - **色温度**：暖色（黄色寄り）/ 寒色（青寄り）にシフト、同上
-5. **「位置リセット」** で画像の位置とズームを初期状態に戻す
-6. **「画像リセット」** で色調整パラメータをデフォルトに戻す
+5. **「位置を戻す」** で画像の位置とズームを初期状態に戻す
+6. **「画像を戻す」** で色調整パラメータをデフォルトに戻す
 7. プレビューエリアをクリックすると**拡大プレビューウィンドウ**を表示（非モーダル、編集と同時にリアルタイム更新）
 8. **「色味補正」**（既定でオン）：書き込み前に逆補正（Bloom 反転を含む）を適用し、ゲーム内後処理による色ずれ・暗部の持ち上がり・ハイライト圧縮を打ち消します。オフにすると原図をそのまま書き込みます
 9. **「プレビュー」**：書き込み後のゲーム内結果をオフライン確認（処理後の元画像 / 書き込みテクスチャ / 予測結果の三欄）。ウィンドウ内で名刺/アバターの切り替え、Bloom 強度とハイライト上限の調整、画像の保存が可能で、撮影アイテムを消費しません
-10. **プリセット**：**「保存」** で現在の切り抜き結果と色設定を保存（切り抜き後の画像のみ、元の大容量ファイルは保存しません）。**「プリセット」** 一覧から選んで **「読み込み」** で読み込み、**「削除」** で不要なプリセットを削除。一覧を開いて項目にカーソルを合わせると右下にプレビューが表示されます
+10. **プリセット**：**「保存」** で現在の切り抜き結果と色設定を保存（切り抜き後の画像のみ、元の大容量ファイルは保存しません）。**「プリセット」** 一覧で選ぶと**すぐに読み込まれ**（**「読み込み」** で再読み込みも可能）、**「削除」** で不要なプリセットを削除。一覧を開いて項目にカーソルを合わせると右下にプレビューが表示されます
 11. 満足したら **「切り抜き確定」** をクリックして保存
 12. **「次へ」** をクリックして交換作業に進む
 
@@ -768,7 +766,6 @@ pyinstaller build_spec.spec       # 出力先は srcmain/dist/
 - 大きな画像（カメラの原画）の切り抜きと色調整の応答速度を大幅に改善
 - 修正：ウィンドウサイズ変更後に切り抜き範囲がずれる問題、および調整リセット後にズーム状態が一致しない問題
 - 修正：検索を途中で停止した際に結果が自動的に適用されない問題
-- 修正：長時間起動後にアナウンスバーのスクロールがカクつく問題
 - 修正：ゲームウィンドウのリサイズ時にまれに長時間応答しなくなる問題
 - その他の安定性向上
 

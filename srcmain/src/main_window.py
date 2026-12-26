@@ -6,23 +6,23 @@ import re
 import sys
 import json
 import time
+import ctypes
 import threading
 import queue
 
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QTabWidget, QTableWidget, QTableWidgetItem, QHeaderView,
-    QFileDialog, QMessageBox, QProgressBar, QLabel, QPushButton,
+    QFileDialog, QProgressBar, QLabel, QPushButton,
     QGroupBox, QLineEdit, QAbstractItemView,
     QPlainTextEdit, QSlider, QSpinBox, QRadioButton, QButtonGroup,
     QSizePolicy, QTextBrowser, QDialog, QFrame,
-    QComboBox, QCheckBox, QInputDialog, QGridLayout,
+    QComboBox, QCheckBox, QGridLayout,
     QTextEdit, QAbstractSpinBox
 )
-from PyQt5.QtCore import Qt, QThread, pyqtSignal, QRect, QPoint, QTimer, QUrl, QEvent
+from PyQt5.QtCore import Qt, pyqtSignal, QPoint, QTimer, QUrl, QEvent
 from PyQt5.QtGui import (
-    QFont, QColor, QPixmap, QImage, QPainter, QPen, QTextCursor, QIcon,
-    QDesktopServices
+    QFont, QPixmap, QImage, QTextCursor, QIcon, QDesktopServices
 )
 from PIL import Image
 
@@ -44,37 +44,25 @@ from .image_crop import (
     CARD_WIDTH, CARD_HEIGHT, AVATAR_WIDTH, AVATAR_HEIGHT,
     THUMB_MIN_SIZE, THUMB_MAX_SIZE, draw_preview_border,
 )
-from .info_dialogs import show_tutorial_dialog, show_faq_dialog, show_about_dialog
+from .info_dialogs import show_tutorial_dialog, show_faq_dialog
 from .i18n import (
-    t, get_card_steps, get_avatar_steps, get_language,
+    t, get_card_steps, get_avatar_steps,
 )
 from . import pkg_ops
 from . import presets as preset_store
-
-
-def _btn_style(bg, hover, padding="6px 12px", font_size=None, pressed=None, disabled=False):
-    """生成按钮 QSS 样式字符串，消除重复的内联样式定义"""
-    parts = [f"QPushButton {{ background-color: {bg}; color: white; font-weight: bold; "
-             f"padding: {padding}; border-radius: 4px;"]
-    if font_size:
-        parts.append(f" font-size: {font_size};")
-    parts.append(" }")
-    parts.append(f" QPushButton:hover {{ background-color: {hover}; }}")
-    if pressed:
-        parts.append(f" QPushButton:pressed {{ background-color: {pressed}; }}")
-    if disabled:
-        parts.append(" QPushButton:disabled { background-color: #95a5a6; }")
-    return "".join(parts)
-
-
-_ADJ_BTN_STYLE = (
-    "QPushButton { background-color: #444; color: #ddd; font-weight: bold; "
-    "padding: 1px 4px; border-radius: 2px; min-width: 16px; max-width: 20px; font-size: 11px; }"
-    "QPushButton:hover { background-color: #666; }"
+from . import theme
+from .message_dialog import ask_confirm, ask_text, show_error, show_info, show_warning
+from .title_bar import (
+    TitleBar, WindowResizeGrips, apply_native_window_frame, setup_frameless_dialog,
 )
 
-_THUMB_DEFAULT_QSS = "border: 1px solid #555; background: #333;"
-_THUMB_HOVER_QSS = "border: 1px solid #16a085; background: #333;"
+
+_THUMB_DEFAULT_QSS = (
+    f"border: 1px solid {theme.BORDER}; background: {theme.SURFACE_ALT}; border-radius: 6px;"
+)
+_THUMB_HOVER_QSS = (
+    f"border: 1px solid {theme.ACCENT}; background: {theme.SURFACE_ALT}; border-radius: 6px;"
+)
 _CTRL_PANEL_MAX_WIDTH = 360
 
 
@@ -108,13 +96,16 @@ class _PresetComboBox(QComboBox):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        # 自定义标题栏：去掉系统标题栏，顶部由 TitleBar 绘制（保留系统最小化/最大化/缩放行为）
+        self.setWindowFlag(Qt.FramelessWindowHint, True)
         title = f"{t('app_title_prefix')}{APP_VERSION}"
         if is_debug_enabled():
             title += " [debug mode]"
         self.setWindowTitle(title)
         self.setWindowIcon(QIcon(resource_path(os.path.join('image', IMAGE_ICON))))
-        self.setMinimumSize(800, 640)
-        self.resize(800, 600)
+        # 最小高度 = 原内容区 640 + 自定义标题栏 40
+        self.setMinimumSize(800, 680)
+        self.resize(800, 680)
 
         self._pkg_files = []
         self._presets = []
@@ -178,93 +169,72 @@ class MainWindow(QMainWindow):
         self._game_check_timer.start(3000)
         debug_log("游戏进程监测定时器已启动(3秒间隔)")
 
+        # 在显示前创建原生窗口并应用 DWM 阴影/圆角，避免在 Show 事件里改动窗口样式造成首帧透明
+        self.winId()
+        apply_native_window_frame(self)
+        self._native_frame_applied = True
+
     # ==================== UI 构建 ====================
 
     def _setup_ui(self):
+        root = QWidget()
+        self.setCentralWidget(root)
+        root_layout = QVBoxLayout(root)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
+
+        self.title_bar = TitleBar(self)
+        root_layout.addWidget(self.title_bar)
+
         central = QWidget()
-        self.setCentralWidget(central)
         main_layout = QVBoxLayout(central)
-        main_layout.setContentsMargins(10, 10, 10, 10)
-        main_layout.setSpacing(6)
+        main_layout.setContentsMargins(14, 8, 14, 8)
+        main_layout.setSpacing(8)
 
-        self.setStyleSheet("""
-            QGroupBox {
-                font-weight: bold;
-                border: 1px solid #555;
-                border-radius: 6px;
-                margin-top: 8px;
-                padding-top: 14px;
-            }
-            QGroupBox::title {
-                subcontrol-origin: margin;
-                left: 12px;
-                padding: 0 6px;
-            }
-            QTabWidget::pane {
-                border: 1px solid #555;
-                border-radius: 4px;
-            }
-            QTabBar::tab {
-                padding: 6px 16px;
-                margin-right: 2px;
-                border-top-left-radius: 6px;
-                border-top-right-radius: 6px;
-            }
-            QTabBar::tab:selected {
-                background: #3a3a3a;
-                color: #fff;
-            }
-            QProgressBar {
-                border: 1px solid #555;
-                border-radius: 4px;
-                text-align: center;
-            }
-            QProgressBar::chunk {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #3498db, stop:1 #2ecc71);
-                border-radius: 3px;
-            }
-        """)
-
-        top_layout = QHBoxLayout()
+        # 顶部栏放进白色卡片，避免控件散落在灰底上显单调
+        top_card = QFrame()
+        top_card.setObjectName('topbar')
+        top_layout = QHBoxLayout(top_card)
+        top_layout.setContentsMargins(12, 6, 12, 6)
         top_layout.setSpacing(6)
 
         lbl_dir = QLabel(t('game_dir_label'))
-        lbl_dir.setStyleSheet("font-weight: bold; font-size: 12px;")
+        lbl_dir.setStyleSheet(f"font-weight: bold; font-size: 12px; color: {theme.TEXT};")
         top_layout.addWidget(lbl_dir)
         self.game_path_edit = QLineEdit()
         self.game_path_edit.setPlaceholderText(t('placeholder_game_path'))
         self.game_path_edit.setReadOnly(True)
-        self.game_path_edit.setStyleSheet("padding: 4px; border-radius: 4px;")
         top_layout.addWidget(self.game_path_edit, 1)
 
         self.btn_browse = QPushButton(t('btn_select_dir'))
-        self.btn_browse.setStyleSheet(_btn_style("#34495e", "#2c3e50"))
+        theme.set_variant(self.btn_browse, 'primary')
+        theme.set_compact(self.btn_browse)
         self.btn_browse.clicked.connect(self._browse_game_path)
         top_layout.addWidget(self.btn_browse)
 
         # 顶部功能按钮宽度按当前语言文本自适应（固定宽度会在英文/日文下截断文字）
         self.btn_restore = QPushButton(t('btn_restore'))
-        self.btn_restore.setStyleSheet(_btn_style("#e74c3c", "#c0392b", font_size="13px", pressed="#a93226"))
+        theme.set_variant(self.btn_restore, 'danger-ghost')
+        theme.set_compact(self.btn_restore)
         self.btn_restore.clicked.connect(self._restore_backup)
         top_layout.addWidget(self.btn_restore)
 
         btn_tutorial = QPushButton(t('btn_tutorial'))
-        btn_tutorial.setStyleSheet(_btn_style("#3498db", "#2980b9", padding="6px 12px"))
-        btn_tutorial.clicked.connect(lambda: show_tutorial_dialog(self))
+        theme.set_compact(btn_tutorial)
+        btn_tutorial.clicked.connect(self._open_tutorial)
         top_layout.addWidget(btn_tutorial)
 
         btn_faq = QPushButton(t('btn_faq'))
-        btn_faq.setStyleSheet(_btn_style("#e67e22", "#d35400", padding="6px 12px"))
-        btn_faq.clicked.connect(lambda: show_faq_dialog(self))
+        theme.set_compact(btn_faq)
+        btn_faq.clicked.connect(self._open_faq)
         top_layout.addWidget(btn_faq)
 
         self.btn_settings = QPushButton(t('btn_settings'))
-        self.btn_settings.setStyleSheet(_btn_style("#9b59b6", "#8e44ad", padding="6px 12px"))
+        theme.set_compact(self.btn_settings)
         self.btn_settings.clicked.connect(self._show_settings_dialog)
         top_layout.addWidget(self.btn_settings)
 
-        main_layout.addLayout(top_layout)
+        main_layout.addWidget(top_card)
 
         self.tabs = QTabWidget()
         main_layout.addWidget(self.tabs)
@@ -272,11 +242,13 @@ class MainWindow(QMainWindow):
         self._setup_search_tab()
         self._setup_image_edit_tab()
         self._setup_apply_tab()
+        self.tabs.currentChanged.connect(self._on_tab_changed)
 
         self.tabs.setTabEnabled(1, False)
         self.tabs.setTabEnabled(2, False)
 
         self.status_label = QLabel(t('status_ready'))
+        self.status_label.setStyleSheet(f"color: {theme.TEXT_SECONDARY};")
         self.progress_bar = QProgressBar()
         self.progress_bar.setMaximum(100)
         self.progress_bar.setValue(0)
@@ -286,11 +258,18 @@ class MainWindow(QMainWindow):
         bottom_layout.addWidget(self.status_label, 1)
         main_layout.addLayout(bottom_layout)
 
+        root_layout.addWidget(central, 1)
+        # 无边框窗口的 8 个边缘缩放热区（盖在内容边缘之上，不影响按钮交互）
+        self._resize_grips = WindowResizeGrips(self)
+        self._resize_grips.update()
+
     def _create_slider_row(self, label_text, val_min, val_max, default_val, val_min_width=28):
         """创建带 +/-/R 按钮的滑块行，返回 (slider, val_label, row_layout)"""
         slider = QSlider(Qt.Horizontal)
         slider.setRange(val_min, val_max)
         slider.setValue(default_val)
+        # 固定高度保证圆形手柄（16px）不被 QSlider 自身高度裁切
+        slider.setFixedHeight(22)
 
         # 滑块拖动时在鼠标位置显示当前值的气泡提示
         def _show_value_tooltip(value):
@@ -310,25 +289,32 @@ class MainWindow(QMainWindow):
         slider.sliderMoved.connect(_show_value_tooltip)
 
         row = QHBoxLayout()
-        row.addWidget(QLabel(label_text))
+        row.setSpacing(4)
+        lbl = QLabel(label_text)
+        lbl.setStyleSheet(f"color: {theme.TEXT_SECONDARY};")
+        row.addWidget(lbl)
         val_label = QLabel(str(default_val))
         val_label.setMinimumWidth(val_min_width)
+        val_label.setStyleSheet(f"color: {theme.ACCENT}; font-weight: bold;")
         row.addWidget(val_label)
         row.addStretch()
 
         btn_reset = QPushButton("R")
-        btn_reset.setStyleSheet(_ADJ_BTN_STYLE)
+        theme.set_variant(btn_reset, 'small')
+        btn_reset.setFixedSize(20, 20)
         btn_reset.setToolTip(t('tooltip_reset_default'))
         btn_reset.clicked.connect(lambda: slider.setValue(default_val))
         row.addWidget(btn_reset)
 
         btn_minus = QPushButton("-")
-        btn_minus.setStyleSheet(_ADJ_BTN_STYLE)
+        theme.set_variant(btn_minus, 'small')
+        btn_minus.setFixedSize(20, 20)
         btn_minus.clicked.connect(lambda: slider.setValue(slider.value() - 1))
         row.addWidget(btn_minus)
 
         btn_plus = QPushButton("+")
-        btn_plus.setStyleSheet(_ADJ_BTN_STYLE)
+        theme.set_variant(btn_plus, 'small')
+        btn_plus.setFixedSize(20, 20)
         btn_plus.clicked.connect(lambda: slider.setValue(slider.value() + 1))
         row.addWidget(btn_plus)
 
@@ -359,17 +345,16 @@ class MainWindow(QMainWindow):
 
         btn_layout = QHBoxLayout()
         self.btn_scan = QPushButton(t('btn_scan'))
-        self.btn_scan.setStyleSheet(_btn_style("#34495e", "#2c3e50", padding="6px 14px"))
         self.btn_scan.clicked.connect(self._scan_pkg_files)
         btn_layout.addWidget(self.btn_scan)
         self.btn_search = QPushButton(t('btn_search'))
         self.btn_search.setEnabled(False)
-        self.btn_search.setStyleSheet(_btn_style("#27ae60", "#219a52", padding="6px 14px", disabled=True))
+        theme.set_variant(self.btn_search, 'success')
         self.btn_search.clicked.connect(self._do_search)
         btn_layout.addWidget(self.btn_search)
         self.btn_stop = QPushButton(t('btn_stop'))
         self.btn_stop.setEnabled(False)
-        self.btn_stop.setStyleSheet(_btn_style("#e74c3c", "#c0392b", padding="6px 14px", disabled=True))
+        theme.set_variant(self.btn_stop, 'danger-ghost')
         self.btn_stop.clicked.connect(self._stop_search)
         btn_layout.addWidget(self.btn_stop)
         btn_layout.addStretch()
@@ -392,13 +377,15 @@ class MainWindow(QMainWindow):
 
         assign_layout = QHBoxLayout()
         btn_assign_card = QPushButton(t('btn_assign_card'))
+        theme.set_variant(btn_assign_card, 'blue-soft')
         btn_assign_card.clicked.connect(self._assign_card)
         assign_layout.addWidget(btn_assign_card)
         btn_assign_avatar = QPushButton(t('btn_assign_avatar'))
+        theme.set_variant(btn_assign_avatar, 'purple-soft')
         btn_assign_avatar.clicked.connect(self._assign_avatar)
         assign_layout.addWidget(btn_assign_avatar)
         self.assigned_label = QLabel(t('assigned_label').format(t('not_selected'), t('not_selected')))
-        self.assigned_label.setStyleSheet("font-weight: bold; color: #2c3e50;")
+        self.assigned_label.setStyleSheet(f"font-weight: bold; color: {theme.TEXT};")
         assign_layout.addWidget(self.assigned_label, 1)
         layout.addLayout(assign_layout)
 
@@ -411,33 +398,30 @@ class MainWindow(QMainWindow):
         # 第一行左半：导入/复位/色调对齐，末尾“效果预览”的右边界与下方编辑器对齐
         import_row_left = QHBoxLayout()
         import_row_left.setContentsMargins(0, 0, 0, 0)
-        import_row_left.setSpacing(6)
+        import_row_left.setSpacing(3)
         self.btn_import_card = QPushButton(t('btn_import_card'))
         self.btn_import_card.setToolTip(t('btn_import_card_tip'))
         self.btn_import_card.setEnabled(False)
-        self.btn_import_card.setStyleSheet(_btn_style("#3498db", "#2980b9", padding="8px", font_size="13px", disabled=True))
+        theme.set_variant(self.btn_import_card, 'primary')
+        theme.set_compact(self.btn_import_card)
         self.btn_import_card.clicked.connect(self._import_card_image)
         import_row_left.addWidget(self.btn_import_card)
 
         self.btn_import_avatar = QPushButton(t('btn_import_avatar'))
         self.btn_import_avatar.setToolTip(t('btn_import_avatar_tip'))
         self.btn_import_avatar.setEnabled(False)
-        self.btn_import_avatar.setStyleSheet(_btn_style("#9b59b6", "#8e44ad", padding="8px", font_size="13px", disabled=True))
+        theme.set_variant(self.btn_import_avatar, 'purple')
+        theme.set_compact(self.btn_import_avatar)
         self.btn_import_avatar.clicked.connect(self._import_avatar_image)
         import_row_left.addWidget(self.btn_import_avatar)
 
-        small_btn_style = (
-            "QPushButton { background-color: #555; color: white; font-weight: bold; "
-            "padding: 6px 10px; border-radius: 4px; font-size: 12px; }"
-            "QPushButton:hover { background-color: #777; }"
-        )
         self.btn_reset_pos = QPushButton(t('btn_reset_pos'))
-        self.btn_reset_pos.setStyleSheet(small_btn_style)
+        theme.set_compact(self.btn_reset_pos)
         self.btn_reset_pos.clicked.connect(self._reset_position)
         import_row_left.addWidget(self.btn_reset_pos)
 
         self.btn_reset_img = QPushButton(t('btn_reset_img'))
-        self.btn_reset_img.setStyleSheet(small_btn_style)
+        theme.set_compact(self.btn_reset_img)
         self.btn_reset_img.clicked.connect(self._reset_adjustments)
         import_row_left.addWidget(self.btn_reset_img)
 
@@ -452,7 +436,8 @@ class MainWindow(QMainWindow):
         self.btn_ingame_preview = QPushButton(t('btn_ingame_preview'))
         self.btn_ingame_preview.setToolTip(t('btn_ingame_preview_tip'))
         self.btn_ingame_preview.setCursor(Qt.PointingHandCursor)
-        self.btn_ingame_preview.setStyleSheet(_btn_style("#16a085", "#138d75", padding="5px 10px", font_size="12px"))
+        theme.set_variant(self.btn_ingame_preview, 'teal')
+        theme.set_compact(self.btn_ingame_preview)
         self.btn_ingame_preview.clicked.connect(self._open_color_preview)
         import_row_left.addWidget(self.btn_ingame_preview)
         import_row_left.addStretch(1)
@@ -464,7 +449,7 @@ class MainWindow(QMainWindow):
         import_row_right.addStretch(1)
         self.btn_preset_save = QPushButton(t('preset_save'))
         self.btn_preset_save.setToolTip(t('preset_save_tip'))
-        self.btn_preset_save.setStyleSheet(_btn_style("#27ae60", "#219a52", padding="5px 10px", font_size="12px"))
+        theme.set_variant(self.btn_preset_save, 'success')
         self.btn_preset_save.clicked.connect(self._on_save_preset)
         import_row_right.addWidget(self.btn_preset_save)
 
@@ -480,12 +465,13 @@ class MainWindow(QMainWindow):
         self.preset_combo.setMinimumWidth(120)
         self.preset_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.preset_combo.setToolTip(t('preset_combo_tip').format(preset_store.presets_dir()))
-        self.preset_combo.currentIndexChanged.connect(self._update_preset_buttons)
+        self.preset_combo.currentIndexChanged.connect(self._on_preset_selection_changed)
         self.preset_combo.popup_hidden.connect(self._clear_preset_hover)
         pl.addWidget(self.preset_combo, 1)
         self.btn_preset_load = QPushButton(t('preset_load'))
         self.btn_preset_load.setToolTip(t('preset_load_tip'))
-        self.btn_preset_load.setStyleSheet(_btn_style("#2980b9", "#1f618d", padding="5px 10px", font_size="12px", disabled=True))
+        self.btn_preset_load.setEnabled(False)
+        theme.set_variant(self.btn_preset_load, 'primary')
         self.btn_preset_load.clicked.connect(self._on_load_preset)
         pl.addWidget(self.btn_preset_load)
 
@@ -497,7 +483,8 @@ class MainWindow(QMainWindow):
         pr.addStretch(1)
         self.btn_preset_delete = QPushButton(t('preset_delete'))
         self.btn_preset_delete.setToolTip(t('preset_delete_tip'))
-        self.btn_preset_delete.setStyleSheet(_btn_style("#7f8c8d", "#606f70", padding="5px 10px", font_size="12px", disabled=True))
+        self.btn_preset_delete.setEnabled(False)
+        theme.set_variant(self.btn_preset_delete, 'danger-ghost')
         self.btn_preset_delete.clicked.connect(self._on_delete_preset)
         pr.addWidget(self.btn_preset_delete)
 
@@ -520,7 +507,7 @@ class MainWindow(QMainWindow):
 
         self.btn_next_step = QPushButton(t('btn_next_step'))
         self.btn_next_step.setEnabled(False)
-        self.btn_next_step.setStyleSheet(_btn_style("#27ae60", "#219a52", padding="10px", font_size="14px", disabled=True))
+        theme.set_variant(self.btn_next_step, 'success')
         self.btn_next_step.setMaximumWidth(600)
         self.btn_next_step.clicked.connect(self._on_next_step)
         next_row = QHBoxLayout()
@@ -533,9 +520,14 @@ class MainWindow(QMainWindow):
         self.tip_label.setAlignment(Qt.AlignCenter)
         left_panel.addWidget(self.tip_label)
 
-        ctrl_panel = QVBoxLayout()
+        # 控制面板放进白色卡片，与窗口浅灰底形成层次
+        ctrl_widget = QFrame()
+        ctrl_widget.setObjectName('card')
+        ctrl_panel = QVBoxLayout(ctrl_widget)
+        ctrl_panel.setContentsMargins(8, 4, 8, 4)
+        ctrl_panel.setSpacing(2)
         self.edit_type_label = QLabel(t('edit_type_none'))
-        self.edit_type_label.setStyleSheet("font-weight: bold; font-size: 12px;")
+        self.edit_type_label.setStyleSheet(f"font-weight: bold; font-size: 13px; color: {theme.TEXT};")
         ctrl_panel.addWidget(self.edit_type_label)
 
         # 亮度
@@ -576,25 +568,24 @@ class MainWindow(QMainWindow):
 
         self.btn_crop_ok = QPushButton(t('btn_crop_ok'))
         self.btn_crop_ok.setEnabled(False)
-        self.btn_crop_ok.setStyleSheet(_btn_style("#27ae60", "#219a52", padding="8px", disabled=True))
+        theme.set_variant(self.btn_crop_ok, 'success')
         self.btn_crop_ok.clicked.connect(self._confirm_crop)
         ctrl_panel.addWidget(self.btn_crop_ok)
 
         self.thumb_label = ClickableLabel(t('thumb_label'))
         self.thumb_label.setAlignment(Qt.AlignCenter)
-        self.thumb_label.setMinimumSize(THUMB_MIN_SIZE, THUMB_MIN_SIZE)
-        self.thumb_label.setMaximumSize(THUMB_MAX_SIZE, THUMB_MAX_SIZE)
+        # 固定正方形：未载入图片时与载入后保持同一尺寸，避免预览框先小后大
+        self.thumb_label.setFixedSize(THUMB_MIN_SIZE, THUMB_MIN_SIZE)
         self.thumb_label.setStyleSheet(_THUMB_DEFAULT_QSS)
         self.thumb_label.setToolTip(t('tooltip_click_preview'))
         self.thumb_label.setCursor(Qt.PointingHandCursor)
         self.thumb_label.clicked.connect(self._show_preview_dialog)
-        ctrl_panel.addWidget(self.thumb_label)
+        ctrl_panel.addWidget(self.thumb_label, 0, Qt.AlignHCenter)
         ctrl_panel.addStretch()
 
         # 控制面板限宽：最大化时不再无限拉伸滑块和按钮，多余空间留给裁剪区
-        ctrl_widget = QWidget()
-        ctrl_widget.setLayout(ctrl_panel)
         ctrl_widget.setMaximumWidth(_CTRL_PANEL_MAX_WIDTH)
+        self._ctrl_card = ctrl_widget
 
         # 用两列网格统一行1/行2/编辑区的列宽：左列=编辑器宽度，右列=控制面板/操作按钮宽度
         grid = QGridLayout()
@@ -632,10 +623,11 @@ class MainWindow(QMainWindow):
 
         game_status_layout = QHBoxLayout()
         self.game_status_label = QLabel(t('game_status_not_detected'))
-        self.game_status_label.setStyleSheet("font-size: 14px; font-weight: bold; padding: 5px;")
+        self.game_status_label.setStyleSheet(
+            f"font-size: 14px; font-weight: bold; padding: 5px; color: {theme.DANGER};")
         game_status_layout.addWidget(self.game_status_label)
         self.btn_capture_window = QPushButton(t('btn_capture_window'))
-        self.btn_capture_window.setStyleSheet(_btn_style("#e67e22", "#d35400", padding="5px 10px", font_size="12px"))
+        theme.set_variant(self.btn_capture_window, 'orange-soft')
         self.btn_capture_window.setCursor(Qt.PointingHandCursor)
         self.btn_capture_window.setToolTip(t('tooltip_capture'))
         self.btn_capture_window.clicked.connect(self._start_capture_window)
@@ -646,21 +638,21 @@ class MainWindow(QMainWindow):
         action_layout = QHBoxLayout()
         self.btn_start_card = QPushButton(t('btn_start_card'))
         self.btn_start_card.setEnabled(False)
-        self.btn_start_card.setStyleSheet(_btn_style("#3498db", "#2980b9", padding="12px", font_size="14px", disabled=True))
+        theme.set_variant(self.btn_start_card, 'primary')
         self.btn_start_card.setMaximumWidth(300)
         self.btn_start_card.clicked.connect(self._start_card_workflow)
         action_layout.addWidget(self.btn_start_card)
 
         self.btn_start_avatar = QPushButton(t('btn_start_avatar'))
         self.btn_start_avatar.setEnabled(False)
-        self.btn_start_avatar.setStyleSheet(_btn_style("#9b59b6", "#8e44ad", padding="12px", font_size="14px", disabled=True))
+        theme.set_variant(self.btn_start_avatar, 'purple')
         self.btn_start_avatar.setMaximumWidth(300)
         self.btn_start_avatar.clicked.connect(self._start_avatar_workflow)
         action_layout.addWidget(self.btn_start_avatar)
 
         self.btn_step_next = QPushButton(t('btn_step_next'))
         self.btn_step_next.setEnabled(False)
-        self.btn_step_next.setStyleSheet(_btn_style("#27ae60", "#219a52", padding="12px 30px", font_size="14px", disabled=True))
+        theme.set_variant(self.btn_step_next, 'success')
         self.btn_step_next.setMaximumWidth(300)
         self.btn_step_next.clicked.connect(self._advance_step)
         action_layout.addWidget(self.btn_step_next)
@@ -669,8 +661,9 @@ class MainWindow(QMainWindow):
         layout.addLayout(action_layout)
 
         self.step_browser = QTextBrowser()
-        self.step_browser.setFont(QFont("Microsoft YaHei", 11))
-        self.step_browser.setStyleSheet("padding: 10px;")
+        step_font = QFont(theme.font_family())
+        step_font.setPointSize(11)
+        self.step_browser.setFont(step_font)
         self.step_browser.setOpenExternalLinks(False)
         # 限宽居中：最大化时教程文字保持可读行宽，不横贯整个窗口
         self.step_browser.setMaximumWidth(900)
@@ -704,7 +697,7 @@ class MainWindow(QMainWindow):
         display_name = window_title if window_title != t('no_title') else process_name
         self.game_status_label.setText(t('game_status_connected').format(display_name))
         self.game_status_label.setStyleSheet(
-            "font-size: 14px; font-weight: bold; padding: 5px; color: #27ae60;")
+            f"font-size: 14px; font-weight: bold; padding: 5px; color: {theme.SUCCESS};")
         self.btn_start_card.setEnabled(self._current_steps is None)
         self.btn_start_avatar.setEnabled(self._current_steps is None)
         self.btn_capture_window.setEnabled(True)
@@ -749,21 +742,21 @@ class MainWindow(QMainWindow):
         if state == 'connected':
             self.game_status_label.setText(t('game_status_connected').format(display_name))
             self.game_status_label.setStyleSheet(
-                "font-size: 14px; font-weight: bold; padding: 5px; color: #27ae60;")
+                f"font-size: 14px; font-weight: bold; padding: 5px; color: {theme.SUCCESS};")
             debug_log(f"检测到游戏窗口: {display_name}")
             self.btn_start_card.setEnabled(self._current_steps is None)
             self.btn_start_avatar.setEnabled(self._current_steps is None)
         elif state == 'running_no_window':
             self.game_status_label.setText(t('game_status_running_no_window'))
             self.game_status_label.setStyleSheet(
-                "font-size: 14px; font-weight: bold; padding: 5px; color: #e67e22;")
+                f"font-size: 14px; font-weight: bold; padding: 5px; color: {theme.WARNING};")
             debug_log("游戏进程运行中但未找到窗口")
             self.btn_start_card.setEnabled(False)
             self.btn_start_avatar.setEnabled(False)
         else:
             self.game_status_label.setText(t('game_status_not_detected'))
             self.game_status_label.setStyleSheet(
-                "font-size: 14px; font-weight: bold; padding: 5px; color: #e74c3c;")
+                f"font-size: 14px; font-weight: bold; padding: 5px; color: {theme.DANGER};")
             debug_log("未检测到游戏进程或窗口")
             self.btn_start_card.setEnabled(False)
             self.btn_start_avatar.setEnabled(False)
@@ -784,9 +777,11 @@ class MainWindow(QMainWindow):
         self._start_workflow(get_avatar_steps(), t('workflow_avatar'))
 
     def _start_workflow(self, steps, workflow_name):
+        if self._warn_if_applying():
+            return
         if not self._game_hwnd:
             debug_log(f"启动{workflow_name}工作流失败: 未检测到游戏窗口")
-            QMessageBox.warning(self, t('tip'), t('msg_no_game_window'))
+            show_warning(self, t('tip'), t('msg_no_game_window'))
             return
 
         debug_log(f"启动{workflow_name}工作流, 共{len(steps)}步")
@@ -821,17 +816,19 @@ class MainWindow(QMainWindow):
                     actual_h = int(h * scale / 100)
                     debug_log(f"  窗口调整成功: {actual_w}x{actual_h}")
                     self.step_browser.append(
-                        f"<p style='font-size:10pt; color:#888;'>{t('window_resized').format(actual_w, actual_h)}</p>"
+                        f"<p style='font-size:10pt; color:{theme.TEXT_TERTIARY};'>{t('window_resized').format(actual_w, actual_h)}</p>"
                     )
                 else:
-                    debug_log(f"  窗口调整失败")
+                    debug_log("  窗口调整失败")
                     self.step_browser.append(
-                        f"<p style='font-size:10pt; color:#e74c3c;'>{t('window_resize_failed')}</p>"
+                        f"<p style='font-size:10pt; color:{theme.DANGER};'>{t('window_resize_failed')}</p>"
                     )
 
-        text = step['text']
+        text = step['text'].replace('color:red', f'color:{theme.DANGER}')
         hint = step['hint']
-        hint_color = step.get('hint_color', 'green')
+        hint_color = {
+            'green': theme.SUCCESS, 'red': theme.DANGER, 'orange': theme.WARNING,
+        }.get(step.get('hint_color', 'green'), theme.SUCCESS)
 
         self.step_browser.append(
             f"<p style='font-size:13pt;'>{text}</p>"
@@ -843,7 +840,7 @@ class MainWindow(QMainWindow):
         self.step_browser.setTextCursor(cursor)
 
     def _advance_step(self):
-        if self._current_steps is None:
+        if self._current_steps is None or self._warn_if_applying():
             return
 
         self._current_step_index += 1
@@ -853,7 +850,7 @@ class MainWindow(QMainWindow):
             debug_log(f"{wf_name}工作流完成")
             done_text = t('workflow_done_card') if wf_name == t('workflow_card') else t('workflow_done_avatar')
             self.step_browser.append(
-                f"<p style='font-size:14pt; color:#27ae60;'><b>{done_text}</b></p>"
+                f"<p style='font-size:14pt; color:{theme.SUCCESS};'><b>{done_text}</b></p>"
             )
             self._current_steps = None
             self.btn_step_next.setEnabled(False)
@@ -864,6 +861,12 @@ class MainWindow(QMainWindow):
 
         self._show_current_step()
 
+    def _open_tutorial(self):
+        show_tutorial_dialog(self)
+
+    def _open_faq(self):
+        show_faq_dialog(self)
+
     # ==================== 调试面板 ====================
 
     def _debug_apply_resize(self):
@@ -873,13 +876,13 @@ class MainWindow(QMainWindow):
         success, actual_w, actual_h = apply_debug_resize(self._game_hwnd, w, h, scale)
         if success:
             self.step_browser.append(
-                f"<p style='color:#27ae60;'>{t('debug_resize_log').format(actual_w, actual_h, w, h, scale)}</p>"
+                f"<p style='color:{theme.SUCCESS};'>{t('debug_resize_log').format(actual_w, actual_h, w, h, scale)}</p>"
             )
         elif not self._game_hwnd:
-            QMessageBox.warning(self, t('tip'), t('msg_no_game_window_debug'))
+            show_warning(self, t('tip'), t('msg_no_game_window_debug'))
         else:
             self.step_browser.append(
-                f"<p style='color:#e74c3c;'>{t('debug_resize_fail')}</p>"
+                f"<p style='color:{theme.DANGER};'>{t('debug_resize_fail')}</p>"
             )
 
     # ==================== 配置读写 ====================
@@ -907,6 +910,7 @@ class MainWindow(QMainWindow):
                     debug_log(f"  avatar_result: {avatar_result}")
                 if game_path and os.path.isdir(game_path):
                     self.game_path_edit.setText(game_path)
+                    self.game_path_edit.setCursorPosition(0)
                     self.status_label.setText(t('status_loaded_config').format(game_path))
                     debug_log(f"  game_path: {game_path} (有效)")
                     self._scan_pkg_files()
@@ -1012,7 +1016,7 @@ class MainWindow(QMainWindow):
                 mode = cand
                 break
         if source is None:
-            QMessageBox.information(self, t('tip'), t('ingame_no_image'))
+            show_info(self, t('tip'), t('ingame_no_image'))
             return
         from .color_preview_dialog import ColorPreviewDialog
         if self._color_preview_dialog is not None:
@@ -1069,6 +1073,14 @@ class MainWindow(QMainWindow):
             self.preset_combo.setEnabled(True)
         self.preset_combo.blockSignals(False)
         self._update_preset_buttons()
+
+    def _on_preset_selection_changed(self, index):
+        """下拉框选中预设后立即载入（程序化刷新会屏蔽信号，不会触发这里）"""
+        self._update_preset_buttons()
+        if index <= 0:
+            return
+        if self._selected_preset() is not None:
+            self._on_load_preset()
 
     def _update_preset_buttons(self, *_args):
         has = self._selected_preset() is not None
@@ -1238,19 +1250,19 @@ class MainWindow(QMainWindow):
                 except Exception as e:
                     debug_log(f"保存预设: 读取缓存图失败 {path}: {e}")
         if preview_img is None:
-            QMessageBox.information(self, t('tip'), t('preset_no_image'))
+            show_info(self, t('tip'), t('preset_no_image'))
             return
         if source_img is None:
             source_img = preview_img.copy()
             state = {}
         type_name = t('workflow_card') if ptype == 'card' else t('workflow_avatar')
         default_name = f"{type_name} {time.strftime('%m-%d %H:%M')}"
-        name, ok = QInputDialog.getText(self, t('preset_name_title'), t('preset_name_label'), text=default_name)
+        name, ok = ask_text(self, t('preset_name_title'), t('preset_name_label'), default=default_name)
         if not ok:
             return
         name = (name or '').strip()
         if not name:
-            QMessageBox.warning(self, t('tip'), t('preset_name_empty'))
+            show_warning(self, t('tip'), t('preset_name_empty'))
             return
         if len(name) > 40:
             name = name[:40]
@@ -1258,9 +1270,7 @@ class MainWindow(QMainWindow):
             (r for r in self._presets if r.get('type') == ptype and r.get('name') == name), None)
         overwrite_id = None
         if existing is not None:
-            ret = QMessageBox.question(self, t('tip'), t('preset_overwrite_confirm').format(name),
-                                       QMessageBox.Yes | QMessageBox.No)
-            if ret != QMessageBox.Yes:
+            if not ask_confirm(self, t('tip'), t('preset_overwrite_confirm').format(name)):
                 return
             overwrite_id = existing.get('id')
         try:
@@ -1268,7 +1278,7 @@ class MainWindow(QMainWindow):
                                            state=state, overwrite_id=overwrite_id)
         except Exception as e:
             debug_log(f"保存预设失败: {e}")
-            QMessageBox.critical(self, t('tip'), t('preset_save_failed').format(e))
+            show_error(self, t('tip'), t('preset_save_failed').format(e))
             return
         self._refresh_preset_combo(select_id=rec.get('id'))
         self.status_label.setText(t('preset_saved').format(name))
@@ -1280,7 +1290,7 @@ class MainWindow(QMainWindow):
             return
         rec = self._selected_preset()
         if rec is None:
-            QMessageBox.information(self, t('tip'), t('preset_no_selection'))
+            show_info(self, t('tip'), t('preset_no_selection'))
             return
         ptype = rec.get('type')
         target_w, target_h = (CARD_WIDTH, CARD_HEIGHT) if ptype == 'card' else (AVATAR_WIDTH, AVATAR_HEIGHT)
@@ -1288,7 +1298,7 @@ class MainWindow(QMainWindow):
             thumb = preset_store.load_preset_thumb(rec)
         except Exception as e:
             debug_log(f"载入预设失败: {e}")
-            QMessageBox.warning(self, t('tip'), t('preset_load_failed').format(e))
+            show_warning(self, t('tip'), t('preset_load_failed').format(e))
             return
         source_path = preset_store.preset_source_path(rec)
         if not os.path.exists(source_path):
@@ -1309,7 +1319,7 @@ class MainWindow(QMainWindow):
             os.replace(tmp_path, cache_path)
         except Exception as e:
             debug_log(f"载入预设: 写入缓存失败: {e}")
-            QMessageBox.critical(self, t('tip'), t('preset_load_failed').format(e))
+            show_error(self, t('tip'), t('preset_load_failed').format(e))
             return
         state = rec.get('state') if isinstance(rec.get('state'), dict) else {}
         self._apply_editor_sliders_from_state(state)
@@ -1342,17 +1352,16 @@ class MainWindow(QMainWindow):
             return
         rec = self._selected_preset()
         if rec is None:
-            QMessageBox.information(self, t('tip'), t('preset_no_selection'))
+            show_info(self, t('tip'), t('preset_no_selection'))
             return
-        ret = QMessageBox.question(self, t('tip'), t('preset_delete_confirm').format(rec.get('name', '')),
-                                   QMessageBox.Yes | QMessageBox.No)
-        if ret != QMessageBox.Yes:
+        if not ask_confirm(self, t('tip'), t('preset_delete_confirm').format(rec.get('name', '')),
+                           danger=True):
             return
         try:
             preset_store.delete_preset(rec.get('id'))
         except Exception as e:
             debug_log(f"删除预设失败: {e}")
-            QMessageBox.critical(self, t('tip'), t('preset_delete_failed').format(e))
+            show_error(self, t('tip'), t('preset_delete_failed').format(e))
             return
         self._refresh_preset_combo()
         self.status_label.setText(t('preset_deleted').format(rec.get('name', '')))
@@ -1404,7 +1413,7 @@ class MainWindow(QMainWindow):
 
     def _warn_if_applying(self):
         if self._is_applying():
-            QMessageBox.information(self, t('tip'), t('msg_busy_applying'))
+            show_info(self, t('tip'), t('msg_busy_applying'))
             return True
         return False
 
@@ -1440,12 +1449,13 @@ class MainWindow(QMainWindow):
         if self._warn_if_applying():
             return
         if self._is_search_running():
-            QMessageBox.information(self, t('tip'), t('msg_busy_applying'))
+            show_info(self, t('tip'), t('msg_busy_applying'))
             return
         d = QFileDialog.getExistingDirectory(self, t('msg_select_dir'))
         if d:
             debug_log(f"用户选择游戏目录: {d}")
             self.game_path_edit.setText(d)
+            self.game_path_edit.setCursorPosition(0)
             # 切换游戏目录后清理不属于新目录的旧搜索结果，防止写到别的客户端
             if self._card_result and not self._is_path_in_current_container(self._card_result.get('pkg_path')):
                 self._card_result = None
@@ -1468,7 +1478,7 @@ class MainWindow(QMainWindow):
         container_dir = find_container_dir(game_path)
         if container_dir is None:
             debug_log(f"_scan_pkg_files: 未找到container目录, game_path={game_path}")
-            QMessageBox.warning(self, t('tip'),
+            show_warning(self, t('tip'),
                 t('msg_no_container').format(game_path))
             return
         debug_log(f"_scan_pkg_files: container_dir={container_dir}")
@@ -1479,7 +1489,7 @@ class MainWindow(QMainWindow):
             names = os.listdir(container_dir)
         except OSError as e:
             debug_log(f"读取 container 目录失败: {e}")
-            QMessageBox.warning(self, t('tip'), t('msg_no_container').format(game_path))
+            show_warning(self, t('tip'), t('msg_no_container').format(game_path))
             return
         for f in names:
             if f.lower().endswith('.pkg'):
@@ -1511,7 +1521,7 @@ class MainWindow(QMainWindow):
         asset_type = "Texture2D"
         asset_name = "personalzone_player_bg"
         if not self._pkg_files:
-            QMessageBox.warning(self, t('tip'), t('msg_no_pkg_scanned'))
+            show_warning(self, t('tip'), t('msg_no_pkg_scanned'))
             return
         self.result_table.setRowCount(0)
         self.search_log.clear()
@@ -1690,13 +1700,13 @@ class MainWindow(QMainWindow):
                 'asset_name': first_result['asset_name'],
             }
             self._auto_assign()
-            QMessageBox.information(self, t('tip'),
+            show_info(self, t('tip'),
                 t('msg_search_complete').format(actual_found))
             self.tabs.setCurrentIndex(1)
         else:
             self.tabs.setTabEnabled(1, False)
             self.tabs.setTabEnabled(2, False)
-            QMessageBox.information(self, t('tip'),
+            show_info(self, t('tip'),
                 t('msg_search_no_result').format(scanned_count))
 
     def _auto_assign(self):
@@ -1729,17 +1739,33 @@ class MainWindow(QMainWindow):
         if self._avatar_result:
             self._check_asset_index_hint(self._avatar_result['asset_name'])
 
+    def _row_of_result(self, result):
+        """按结果身份找到对应表格行（用于清理旧的用途标记）"""
+        ident = self._result_identity(result)
+        if ident is None:
+            return -1
+        for idx, item in enumerate(self._found_results):
+            if self._result_identity(item) == ident:
+                return idx
+        return -1
+
     def _assign_card(self):
         if self._warn_if_applying():
             return
         result = self._get_selected_result()
         if result:
             if self._avatar_result and self._result_identity(result) == self._result_identity(self._avatar_result):
-                QMessageBox.warning(self, t('tip'), t('msg_same_target_assign'))
+                show_warning(self, t('tip'), t('msg_same_target_assign'))
                 return
+            # 名片只能有一个数据包：改选其他行时清掉旧行的“名片”标记
+            old_card = self._card_result
+            if old_card is not None and self._result_identity(old_card) != self._result_identity(result):
+                old_row = self._row_of_result(old_card)
+                if old_row >= 0:
+                    self._update_table_assign(old_row, "")
             self._card_result = result
             debug_log(f"手动分配名片: {result['asset_name']}")
-            self._update_table_assign(self.result_table.currentRow(), t('workflow_card'))
+            self._update_table_assign(self._row_of_result(result), t('workflow_card'))
             self._update_assigned_label()
             self._save_config()
             self.btn_import_card.setEnabled(True)
@@ -1751,11 +1777,17 @@ class MainWindow(QMainWindow):
         result = self._get_selected_result()
         if result:
             if self._card_result and self._result_identity(result) == self._result_identity(self._card_result):
-                QMessageBox.warning(self, t('tip'), t('msg_same_target_assign'))
+                show_warning(self, t('tip'), t('msg_same_target_assign'))
                 return
+            # 头像只能有一个数据包：改选其他行时清掉旧行的“头像”标记
+            old_avatar = self._avatar_result
+            if old_avatar is not None and self._result_identity(old_avatar) != self._result_identity(result):
+                old_row = self._row_of_result(old_avatar)
+                if old_row >= 0:
+                    self._update_table_assign(old_row, "")
             self._avatar_result = result
             debug_log(f"手动分配头像: {result['asset_name']}")
-            self._update_table_assign(self.result_table.currentRow(), t('workflow_avatar'))
+            self._update_table_assign(self._row_of_result(result), t('workflow_avatar'))
             self._update_assigned_label()
             self._save_config()
             self.btn_import_avatar.setEnabled(True)
@@ -1774,12 +1806,12 @@ class MainWindow(QMainWindow):
         """检查资源名末尾数字是否超过12，超过则显示提示"""
         match = re.search(r'(\d+)$', asset_name)
         if match and int(match.group(1)) > 12:
-            QMessageBox.information(self, t('tip'), t('msg_asset_index_high'))
+            show_info(self, t('tip'), t('msg_asset_index_high'))
 
     def _get_selected_result(self):
         rows = self.result_table.selectionModel().selectedRows()
         if not rows:
-            QMessageBox.warning(self, t('tip'), t('msg_select_result'))
+            show_warning(self, t('tip'), t('msg_select_result'))
             return None
         row = rows[0].row()
         if row < len(self._found_results):
@@ -1800,6 +1832,9 @@ class MainWindow(QMainWindow):
                 self.edit_type_label.setText(t('edit_type_card').format(CARD_WIDTH, CARD_HEIGHT))
                 self.btn_crop_ok.setEnabled(True)
                 self._current_source_path = in_path
+                # 新导入的图片尚未确认裁剪：清掉旧缓存路径，必须重新确认后才能封装
+                self._card_cache_path = None
+                self._update_next_button()
                 self._clear_preset_selection()
                 self._clear_preset_status()
                 self.crop_widget.setFocus()
@@ -1816,6 +1851,9 @@ class MainWindow(QMainWindow):
                 self.edit_type_label.setText(t('edit_type_avatar').format(AVATAR_WIDTH, AVATAR_HEIGHT))
                 self.btn_crop_ok.setEnabled(True)
                 self._current_source_path = in_path
+                # 新导入的图片尚未确认裁剪：清掉旧缓存路径，必须重新确认后才能封装
+                self._avatar_cache_path = None
+                self._update_next_button()
                 self._clear_preset_selection()
                 self._clear_preset_status()
                 self.crop_widget.setFocus()
@@ -1851,18 +1889,18 @@ class MainWindow(QMainWindow):
                 pixmap = QPixmap.fromImage(qimg)
         except (Image.DecompressionBombError, Image.DecompressionBombWarning) as e:
             debug_log(f"图片像素超限触发炸弹保护: {e}")
-            QMessageBox.critical(self, t('msg_image_load_title'),
+            show_error(self, t('msg_image_load_title'),
                 t('msg_image_load_failed').format(image_path, t('msg_image_too_large').format(e)))
             return False
         except Exception as e:
             debug_log(f"图片加载/解码失败: {type(e).__name__}: {e}")
-            QMessageBox.critical(self, t('msg_image_load_title'),
+            show_error(self, t('msg_image_load_title'),
                 t('msg_image_load_failed').format(image_path, e))
             return False
 
         try:
             if pixmap.isNull():
-                QMessageBox.critical(self, t('msg_image_load_title'),
+                show_error(self, t('msg_image_load_title'),
                     t('msg_image_invalid').format(image_path))
                 return False
             self.crop_widget.target_w = target_w
@@ -1877,7 +1915,7 @@ class MainWindow(QMainWindow):
             return True
         except Exception as e:
             debug_log(f"图片处理失败: {e}")
-            QMessageBox.critical(self, t('msg_image_process_title'),
+            show_error(self, t('msg_image_process_title'),
                 t('msg_image_process_failed').format(image_path, e))
             return False
 
@@ -1988,20 +2026,21 @@ class MainWindow(QMainWindow):
         self._preview_dialog.destroyed.connect(
             lambda *_args, _d=self._preview_dialog: self._on_preview_dialog_destroyed(_d))
         self._preview_dialog.setWindowTitle(t('preview_title'))
-        self._preview_dialog.setStyleSheet("background-color: #2B2B2B;")
-        self._preview_dialog.setWindowFlags(self._preview_dialog.windowFlags() | Qt.WindowMinMaxButtonsHint)
-        layout = QVBoxLayout(self._preview_dialog)
+        layout = setup_frameless_dialog(self._preview_dialog, t('preview_title'))
+        layout.setContentsMargins(14, 10, 14, 14)
+        layout.setSpacing(8)
         self._preview_dialog_label = QLabel()
         self._preview_dialog_label.setAlignment(Qt.AlignCenter)
         layout.addWidget(self._preview_dialog_label)
         # 彩蛋提示文本（仅在未载入图片的彩蛋状态下显示）
         self._preview_hint_label = QLabel(t('easter_egg_hint'))
         self._preview_hint_label.setAlignment(Qt.AlignCenter)
-        self._preview_hint_label.setStyleSheet("color: #aaaaaa; font-size: 12px; padding: 4px;")
+        self._preview_hint_label.setStyleSheet(
+            f"color: {theme.TEXT_SECONDARY}; font-size: 12px; padding: 4px;")
         self._preview_hint_label.hide()
         layout.addWidget(self._preview_hint_label)
         btn_close = QPushButton(t('close'))
-        btn_close.setStyleSheet(_btn_style("#555", "#777", padding="6px 20px"))
+        btn_close.setMinimumWidth(96)
         btn_close.clicked.connect(self._preview_dialog.close)
         layout.addWidget(btn_close, alignment=Qt.AlignCenter)
         self._preview_dialog.show()
@@ -2068,12 +2107,12 @@ class MainWindow(QMainWindow):
         if self._warn_if_applying():
             return
         if self._current_edit_type not in ('card', 'avatar'):
-            QMessageBox.warning(self, t('tip'), t('msg_no_crop_image'))
+            show_warning(self, t('tip'), t('msg_no_crop_image'))
             return
         cropped = self.crop_widget.get_cropped_image()
         if cropped is None:
             debug_log("裁剪确认: 没有可裁剪的图片")
-            QMessageBox.warning(self, t('tip'), t('msg_no_crop_image'))
+            show_warning(self, t('tip'), t('msg_no_crop_image'))
             return
         final_path = ""
         try:
@@ -2092,7 +2131,7 @@ class MainWindow(QMainWindow):
             os.replace(tmp_path, final_path)
         except Exception as e:
             debug_log(f"保存裁剪结果失败: {e}")
-            QMessageBox.critical(self, t('msg_image_process_title'),
+            show_error(self, t('msg_image_process_title'),
                 t('msg_image_process_failed').format(final_path, e))
             return
         debug_log(f"裁剪结果已保存: {final_path} ({cropped.width}x{cropped.height})")
@@ -2101,7 +2140,7 @@ class MainWindow(QMainWindow):
         self._update_preview(QPixmap(final_path))
         self._update_next_button()
         type_name = t('workflow_card') if self._current_edit_type == 'card' else t('workflow_avatar')
-        QMessageBox.information(self, t('tip'),
+        show_info(self, t('tip'),
             t('msg_crop_done').format(type_name, cropped.width, cropped.height))
 
     def _update_next_button(self):
@@ -2115,7 +2154,7 @@ class MainWindow(QMainWindow):
         if self._warn_if_applying():
             return
         if self._is_search_running():
-            QMessageBox.information(self, t('tip'), t('msg_busy_applying'))
+            show_info(self, t('tip'), t('msg_busy_applying'))
             return
         tasks = []
         if self._card_cache_path and os.path.exists(self._card_cache_path) and self._card_result:
@@ -2124,14 +2163,14 @@ class MainWindow(QMainWindow):
             tasks.append((t('workflow_avatar'), self._avatar_result, self._avatar_cache_path))
         if not tasks:
             debug_log("应用修改: 没有可应用的任务")
-            QMessageBox.warning(self, t('tip'), t('msg_no_task'))
+            show_warning(self, t('tip'), t('msg_no_task'))
             return
 
         # 安全边界：只允许写入当前所选游戏目录下的 container，拒绝跨客户端误改
         for _label, _result, _cp in tasks:
             if not self._is_path_in_current_container(_result.get('pkg_path')):
                 debug_log(f"拒绝应用：目标包不在当前游戏 container 下: {_result.get('pkg_path')}")
-                QMessageBox.warning(self, t('tip'), t('msg_cross_client_pkg'))
+                show_warning(self, t('tip'), t('msg_cross_client_pkg'))
                 return
 
         self.status_label.setText(t('status_applying'))
@@ -2145,6 +2184,18 @@ class MainWindow(QMainWindow):
         self.btn_settings.setEnabled(False)
         self.btn_scan.setEnabled(False)
         self.btn_search.setEnabled(False)
+        # 写包期间锁住更换操作页的引导按钮与色彩补偿开关，避免调整游戏窗口/切换补偿与写包并发
+        self.btn_start_card.setEnabled(False)
+        self.btn_start_avatar.setEnabled(False)
+        self.btn_step_next.setEnabled(False)
+        self.btn_capture_window.setEnabled(False)
+        self.color_comp_check.setEnabled(False)
+        # 预设下拉/按钮与效果预览也一并锁住，避免写包期间切换预设导致界面与缓存不一致
+        self.preset_combo.setEnabled(False)
+        self.btn_preset_save.setEnabled(False)
+        self.btn_preset_load.setEnabled(False)
+        self.btn_preset_delete.setEnabled(False)
+        self.btn_ingame_preview.setEnabled(False)
 
         self._apply_msg_queue = queue.Queue()
         debug_log(f"启动应用修改子线程: {len(tasks)}个任务, bak_dir={self._bak_dir}")
@@ -2201,14 +2252,14 @@ class MainWindow(QMainWindow):
             self.progress_bar.setValue(100)
             self._save_config()
             debug_log("应用修改完成")
-            QMessageBox.information(self, t('tip'), t('msg_apply_done'))
+            show_info(self, t('tip'), t('msg_apply_done'))
             self.progress_bar.setValue(0)
             self.status_label.setText(t('status_applied'))
             self.tabs.setTabEnabled(2, True)
             self.tabs.setCurrentIndex(2)
             debug_log("PKG修改成功，跳转到更换操作选项卡")
         else:
-            QMessageBox.critical(self, t('error'), t('msg_apply_error'))
+            show_error(self, t('error'), t('msg_apply_error'))
             self.status_label.setText(t('status_apply_failed'))
             self.progress_bar.setValue(0)
         self._apply_thread = None
@@ -2223,6 +2274,17 @@ class MainWindow(QMainWindow):
         self.btn_settings.setEnabled(True)
         self.btn_scan.setEnabled(True)
         self.btn_search.setEnabled(bool(self._pkg_files) and not self._is_search_running())
+        # 恢复写包期间锁住的引导按钮（游戏窗口状态未变化时 _set_game_status 不会重设）
+        game_ready = bool(self._game_hwnd)
+        self.btn_start_card.setEnabled(game_ready and self._current_steps is None)
+        self.btn_start_avatar.setEnabled(game_ready and self._current_steps is None)
+        self.btn_step_next.setEnabled(self._current_steps is not None)
+        self.btn_capture_window.setEnabled(True)
+        self.color_comp_check.setEnabled(True)
+        self.preset_combo.setEnabled(bool(self._presets))
+        self.btn_preset_save.setEnabled(True)
+        self._update_preset_buttons()
+        self.btn_ingame_preview.setEnabled(True)
         debug_log("_on_apply_done: 槽函数结束")
 
     def _restore_backup(self):
@@ -2237,12 +2299,10 @@ class MainWindow(QMainWindow):
             )
             if res['skipped']:
                 names_preview = "\n".join(f"- {n} ({r})" for n, r in res['skipped'][:5])
-                reply = QMessageBox.question(
+                if ask_confirm(
                     self, t('tip'),
                     t('msg_restore_skipped_confirm').format(len(res['skipped']), names_preview),
-                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No
-                )
-                if reply == QMessageBox.Yes:
+                ):
                     res2 = pkg_ops.restore_backup(
                         self._bak_dir, self._config_path, game_path,
                         log_callback=lambda msg: self.search_log.appendPlainText(msg),
@@ -2255,18 +2315,18 @@ class MainWindow(QMainWindow):
             if res['failed'] or res['skipped']:
                 pending = res['failed'] + res['skipped']
                 detail = "\n".join(f"- {n}: {r}" for n, r in pending[:8])
-                QMessageBox.warning(self, t('tip'),
+                show_warning(self, t('tip'),
                     t('msg_restore_partial_fail').format(res['restored'], len(pending), detail))
             elif res['restored'] > 0:
                 self.status_label.setText(t('status_restored').format(res['restored']))
-                QMessageBox.information(self, t('tip'),
+                show_info(self, t('tip'),
                     t('msg_restore_done').format(res['restored']))
             else:
-                QMessageBox.information(self, t('tip'), t('msg_no_backup'))
+                show_info(self, t('tip'), t('msg_no_backup'))
             self._save_config()
         except Exception as e:
             debug_log(f"还原备份异常: {e}")
-            QMessageBox.warning(self, t('error'), f"{type(e).__name__}: {e}")
+            show_warning(self, t('error'), f"{type(e).__name__}: {e}")
 
     def _cleanup_on_exit(self):
         """退出清理（幂等）：返回 (restored_count, unresolved_list)，备份失败保留"""
@@ -2304,7 +2364,7 @@ class MainWindow(QMainWindow):
         debug_log(f"打开数据目录: {path}")
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
             debug_log(f"打开数据目录失败: {path}")
-            QMessageBox.warning(self, t('tip'), t('msg_data_dir_open_fail').format(path))
+            show_warning(self, t('tip'), t('msg_data_dir_open_fail').format(path))
 
     def show_migration_notice(self, items):
         """启动时静默迁移完成后的轻提示（状态栏 + 日志区，不打断用户）"""
@@ -2319,97 +2379,186 @@ class MainWindow(QMainWindow):
         if self._warn_if_applying():
             return
         from .constants import IMAGE_ABOUT
-        from .i18n import get_language, set_language, SUPPORTED_LANGUAGES
-        from .info_dialogs import show_about_dialog
+        from .i18n import get_language, get_about_html
+        from .settings_widgets import ToggleSwitch, divider, section_title, switch_row
+        from PyQt5.QtWidgets import QScrollArea, QStackedWidget
         import json
 
         dlg = QDialog(self)
         dlg.setWindowTitle(t('dialog_settings_title'))
-        dlg.setMinimumWidth(380)
-        layout = QVBoxLayout(dlg)
-        layout.setSpacing(12)
-        layout.setContentsMargins(20, 20, 20, 20)
+        dlg.setMinimumSize(560, 460)
+        dlg.resize(620, 540)
+        layout = setup_frameless_dialog(dlg, t('dialog_settings_title'))
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        # 语言设置
-        lang_group = QGroupBox(t('settings_language'))
-        lang_layout = QHBoxLayout(lang_group)
-        lang_combo = QComboBox()
-        lang_combo.addItem(t('lang_zh'), 'zh')
-        lang_combo.addItem(t('lang_en'), 'en')
-        lang_combo.addItem(t('lang_ja'), 'ja')
+        # 主体：左侧分类导航 + 右侧滚动内容（参考 MaiCopy 设置界面）
+        body_row = QWidget()
+        body_layout = QHBoxLayout(body_row)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(0)
+
+        nav = QWidget()
+        nav.setFixedWidth(142)
+        nav_layout = QVBoxLayout(nav)
+        nav_layout.setContentsMargins(12, 8, 6, 12)
+        nav_layout.setSpacing(2)
+        btn_nav_general = QPushButton(t('settings_nav_general'))
+        btn_nav_data = QPushButton(t('settings_nav_data'))
+        btn_nav_about = QPushButton(t('settings_nav_about'))
+        for b in (btn_nav_general, btn_nav_data, btn_nav_about):
+            theme.set_variant(b, 'nav')
+            b.setCheckable(True)
+            b.setAutoExclusive(True)
+            b.setFixedHeight(34)
+            nav_layout.addWidget(b)
+        nav_layout.addStretch(1)
+        body_layout.addWidget(nav)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollArea > QWidget > QWidget { background: transparent; }")
+        stack = QStackedWidget()
+        scroll.setWidget(stack)
+        body_layout.addWidget(scroll, 1)
+        layout.addWidget(body_row, 1)
+
+        def _make_page():
+            page = QWidget()
+            page_layout = QVBoxLayout(page)
+            page_layout.setContentsMargins(16, 10, 18, 16)
+            page_layout.setSpacing(0)
+            return page, page_layout
+
+        # ---- 常规：语言 + 退出确认 ----
+        page_general, gl = _make_page()
+        gl.addWidget(section_title(t('settings_language'), t('settings_restart_hint')))
+        gl.addSpacing(8)
         current_lang = get_language()
-        for i in range(lang_combo.count()):
-            if lang_combo.itemData(i) == current_lang:
-                lang_combo.setCurrentIndex(i)
-                break
-        lang_layout.addWidget(lang_combo)
-        layout.addWidget(lang_group)
+        selected_lang = [current_lang]
+        lang_row = QHBoxLayout()
+        lang_row.setContentsMargins(0, 0, 0, 0)
+        lang_row.setSpacing(6)
+        for code, name in (('zh', t('lang_zh')), ('en', t('lang_en')), ('ja', t('lang_ja'))):
+            btn = QPushButton(name)
+            theme.set_variant(btn, 'segment')
+            btn.setCheckable(True)
+            btn.setAutoExclusive(True)
+            btn.setFixedHeight(28)
+            btn.setMinimumWidth(62)
+            btn.setChecked(code == current_lang)
+            btn.clicked.connect(lambda _checked=False, c=code: selected_lang.__setitem__(0, c))
+            lang_row.addWidget(btn)
+        lang_row.addStretch(1)
+        gl.addLayout(lang_row)
+        gl.addSpacing(14)
+        gl.addWidget(divider())
+        gl.addSpacing(14)
+        confirm_exit_switch = ToggleSwitch()
+        confirm_exit_switch.setChecked(getattr(self, '_confirm_on_exit', True))
+        gl.addWidget(switch_row(
+            t('settings_confirm_exit_hint'), t('settings_confirm_exit_desc'), confirm_exit_switch))
+        gl.addStretch(1)
+        stack.addWidget(page_general)
 
-        # Debug 模式
-        debug_group = QGroupBox(t('settings_debug'))
-        debug_layout = QVBoxLayout(debug_group)
-        debug_check = QCheckBox(t('settings_debug_hint'))
-        debug_check.setChecked(is_debug_enabled())
-        debug_layout.addWidget(debug_check)
-        layout.addWidget(debug_group)
-
-        # 其他设置
-        other_group = QGroupBox(t('settings_other'))
-        other_layout = QVBoxLayout(other_group)
-        confirm_exit_check = QCheckBox(t('settings_confirm_exit_hint'))
-        confirm_exit_check.setChecked(getattr(self, '_confirm_on_exit', True))
-        other_layout.addWidget(confirm_exit_check)
-        layout.addWidget(other_group)
-
-        # 数据目录（配置、备份、日志所在位置）
-        data_group = QGroupBox(t('settings_data_dir'))
-        data_layout = QVBoxLayout(data_group)
+        # ---- 数据：调试模式 + 数据目录 ----
+        page_data, dl = _make_page()
+        debug_switch = ToggleSwitch()
+        debug_switch.setChecked(is_debug_enabled())
+        dl.addWidget(switch_row(t('settings_debug'), t('settings_debug_hint'), debug_switch))
+        dl.addSpacing(14)
+        dl.addWidget(divider())
+        dl.addSpacing(14)
+        dl.addWidget(section_title(t('settings_data_dir')))
+        dl.addSpacing(6)
         data_path_label = QLabel(user_data_dir())
-        data_path_label.setStyleSheet("color: #7f8c8d; font-size: 11px;")
+        data_path_label.setStyleSheet(f"color: {theme.TEXT_TERTIARY}; font-size: 11px; background: transparent;")
         data_path_label.setWordWrap(True)
         data_path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        data_layout.addWidget(data_path_label)
+        dl.addWidget(data_path_label)
+        dl.addSpacing(10)
         btn_open_data = QPushButton(t('settings_open_data_dir'))
-        btn_open_data.setStyleSheet(_btn_style("#3498db", "#2980b9", padding="6px 16px"))
         btn_open_data.clicked.connect(self._open_data_dir)
-        data_layout.addWidget(btn_open_data)
-        layout.addWidget(data_group)
+        btn_open_data.setFixedHeight(30)
+        btn_open_row = QHBoxLayout()
+        btn_open_row.setContentsMargins(0, 0, 0, 0)
+        btn_open_row.addWidget(btn_open_data)
+        btn_open_row.addStretch(1)
+        dl.addLayout(btn_open_row)
+        dl.addStretch(1)
+        stack.addWidget(page_data)
 
-        # 关于按钮
-        about_layout = QHBoxLayout()
-        about_layout.addStretch()
-        btn_about = QPushButton(t('settings_about_btn'))
-        btn_about.setStyleSheet(_btn_style("#9b59b6", "#8e44ad", padding="6px 16px"))
-        btn_about.clicked.connect(lambda: show_about_dialog(dlg))
-        about_layout.addWidget(btn_about)
-        about_layout.addStretch()
-        layout.addLayout(about_layout)
+        # ---- 关于：直接展示在设置页内，不再另开关于窗口 ----
+        page_about, al = _make_page()
+        about_head = QWidget()
+        about_head_layout = QHBoxLayout(about_head)
+        about_head_layout.setContentsMargins(0, 0, 0, 0)
+        about_head_layout.setSpacing(12)
+        img_path = resource_path(os.path.join('image', IMAGE_ABOUT))
+        if os.path.exists(img_path):
+            lbl_icon = QLabel()
+            pix = QPixmap(img_path).scaled(64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            lbl_icon.setPixmap(pix)
+            lbl_icon.setFixedSize(64, 64)
+            about_head_layout.addWidget(lbl_icon, 0, Qt.AlignTop)
+        about_text_col = QVBoxLayout()
+        about_text_col.setContentsMargins(0, 0, 0, 0)
+        about_text_col.setSpacing(4)
+        lbl_name = QLabel(f"{t('app_title_prefix')}{APP_VERSION}")
+        lbl_name.setStyleSheet(f"color: {theme.TEXT}; font-size: 15px; font-weight: bold; background: transparent;")
+        about_text_col.addWidget(lbl_name)
+        lbl_author = QLabel(t('settings_about_author'))
+        lbl_author.setStyleSheet(f"color: {theme.TEXT_SECONDARY}; font-size: 12px; background: transparent;")
+        about_text_col.addWidget(lbl_author)
+        about_text_col.addStretch(1)
+        about_head_layout.addLayout(about_text_col, 1)
+        al.addWidget(about_head)
+        al.addSpacing(14)
+        al.addWidget(divider())
+        al.addSpacing(12)
+        about_html = re.sub(r'^\s*<h2>.*?</h2>\s*<hr\s*/?>', '', get_about_html(), count=1, flags=re.S)
+        # 顶部已展示程序名与作者，去掉正文里重复的程序名/作者两段
+        about_html = re.sub(r'^\s*<p><b>.*?</b></p>\s*<p>.*?</p>\s*', '', about_html, count=1, flags=re.S)
+        lbl_about = QLabel(about_html)
+        lbl_about.setTextFormat(Qt.RichText)
+        lbl_about.setOpenExternalLinks(True)
+        lbl_about.setWordWrap(True)
+        lbl_about.setStyleSheet(f"color: {theme.TEXT}; font-size: 12px; background: transparent;")
+        al.addWidget(lbl_about)
+        al.addStretch(1)
+        stack.addWidget(page_about)
 
-        # 提示文本
-        hint_label = QLabel(t('settings_restart_hint'))
-        hint_label.setStyleSheet("color: #e67e22; font-size: 11px;")
-        hint_label.setWordWrap(True)
-        layout.addWidget(hint_label)
+        btn_nav_general.clicked.connect(lambda: stack.setCurrentIndex(0))
+        btn_nav_data.clicked.connect(lambda: stack.setCurrentIndex(1))
+        btn_nav_about.clicked.connect(lambda: stack.setCurrentIndex(2))
+        btn_nav_general.setChecked(True)
+        stack.setCurrentIndex(0)
 
-        # 按钮区
-        btn_layout = QHBoxLayout()
+        # 底部操作栏
+        footer = QWidget()
+        btn_layout = QHBoxLayout(footer)
+        btn_layout.setContentsMargins(16, 8, 16, 14)
+        btn_layout.setSpacing(8)
         btn_save = QPushButton(t('settings_btn_save'))
-        btn_save.setStyleSheet(_btn_style("#27ae60", "#219a52", padding="8px 20px"))
+        theme.set_variant(btn_save, 'primary')
         btn_close = QPushButton(t('settings_btn_close'))
-        btn_close.setStyleSheet(_btn_style("#7f8c8d", "#95a5a6", padding="8px 20px"))
         btn_layout.addStretch()
         btn_layout.addWidget(btn_save)
         btn_layout.addWidget(btn_close)
-        layout.addLayout(btn_layout)
+        layout.addWidget(footer)
 
         saved = [False]
 
         def _save_and_restart():
             if self._warn_if_applying():
                 return
-            new_lang = lang_combo.currentData()
-            new_debug = debug_check.isChecked()
-            new_confirm_exit = confirm_exit_check.isChecked()
+            new_lang = selected_lang[0]
+            new_debug = debug_switch.isChecked()
+            new_confirm_exit = confirm_exit_switch.isChecked()
             config = {}
             read_ok = True
             try:
@@ -2428,23 +2577,18 @@ class MainWindow(QMainWindow):
             config['debug'] = new_debug
             config['confirm_on_exit'] = new_confirm_exit
             if not read_ok and os.path.exists(self._config_path):
-                QMessageBox.critical(dlg, t('error'), f"config.json 读取失败，未保存设置以避免覆盖原有配置:\n{self._config_path}")
+                show_error(dlg, t('error'), f"config.json 读取失败，未保存设置以避免覆盖原有配置:\n{self._config_path}")
                 return
             try:
                 _write_json_atomic(self._config_path, config)
                 saved[0] = True
                 self._confirm_on_exit = new_confirm_exit
             except Exception as e:
-                QMessageBox.critical(dlg, t('error'), str(e))
+                show_error(dlg, t('error'), str(e))
                 return
 
             if lang_changed:
-                reply = QMessageBox.question(
-                    dlg, t('settings_restart_title'),
-                    t('settings_restart_now'),
-                    QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes
-                )
-                if reply == QMessageBox.Yes:
+                if ask_confirm(dlg, t('settings_restart_title'), t('settings_restart_now')):
                     # 走 self.close() 触发完整 closeEvent（写包守卫 + 备份还原 + 保存几何），
                     # 清理全部完成后再启动新进程；绝不使用 QApplication.quit() 绕过清理。
                     if getattr(sys, 'frozen', False):
@@ -2462,11 +2606,11 @@ class MainWindow(QMainWindow):
                 else:
                     dlg.accept()
             elif debug_changed:
-                QMessageBox.information(dlg, t('tip'), t('settings_debug_restarted'))
+                show_info(dlg, t('tip'), t('settings_debug_restarted'))
                 dlg.accept()
             elif confirm_exit_changed:
                 # 仅退出确认设置变化，无需重启，提示已保存
-                QMessageBox.information(dlg, t('tip'), t('settings_saved'))
+                show_info(dlg, t('tip'), t('settings_saved'))
                 dlg.accept()
             else:
                 dlg.accept()
@@ -2476,18 +2620,103 @@ class MainWindow(QMainWindow):
 
         dlg.exec_()
 
+    def nativeEvent(self, event_type, message):
+        # 无边框窗口最大化时默认会盖住任务栏，这里把最大化尺寸限制在当前显示器工作区
+        if HAS_WIN32 and event_type == b'windows_generic_MSG':
+            try:
+                from ctypes import wintypes
+                msg = wintypes.MSG.from_address(int(message))
+                if msg.message == 0x0024:  # WM_GETMINMAXINFO
+                    self._apply_work_area_max_size(msg.hwnd, msg.lParam)
+                    return True, 0
+            except Exception:
+                pass
+        return super().nativeEvent(event_type, message)
+
+    @staticmethod
+    def _apply_work_area_max_size(hwnd, lparam):
+        """把 WM_GETMINMAXINFO 的最大化位置/尺寸改为当前显示器工作区（避开任务栏）"""
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        user32.MonitorFromWindow.restype = ctypes.c_void_p
+        user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        user32.GetMonitorInfoW.restype = wintypes.BOOL
+        user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+
+        class _MonitorInfo(ctypes.Structure):
+            _fields_ = [
+                ('cbSize', wintypes.DWORD), ('rcMonitor', wintypes.RECT),
+                ('rcWork', wintypes.RECT), ('dwFlags', wintypes.DWORD),
+            ]
+
+        class _MinMaxInfo(ctypes.Structure):
+            _fields_ = [
+                ('ptReserved', wintypes.POINT), ('ptMaxSize', wintypes.POINT),
+                ('ptMaxPosition', wintypes.POINT), ('ptMinTrackSize', wintypes.POINT),
+                ('ptMaxTrackSize', wintypes.POINT),
+            ]
+
+        hmon = user32.MonitorFromWindow(wintypes.HWND(int(hwnd)), 2)  # MONITOR_DEFAULTTONEAREST
+        if not hmon:
+            return
+        mi = _MonitorInfo()
+        mi.cbSize = ctypes.sizeof(_MonitorInfo)
+        if not user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+            return
+        work, mon = mi.rcWork, mi.rcMonitor
+        mmi = _MinMaxInfo.from_address(int(lparam))
+        mmi.ptMaxPosition.x = work.left - mon.left
+        mmi.ptMaxPosition.y = work.top - mon.top
+        mmi.ptMaxSize.x = work.right - work.left
+        mmi.ptMaxSize.y = work.bottom - work.top
+        mmi.ptMaxTrackSize.x = max(mmi.ptMaxTrackSize.x, work.right - work.left)
+        mmi.ptMaxTrackSize.y = max(mmi.ptMaxTrackSize.y, work.bottom - work.top)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not getattr(self, '_native_frame_applied', False):
+            self._native_frame_applied = True
+            apply_native_window_frame(self)
+        if hasattr(self, '_resize_grips'):
+            self._resize_grips.update()
+        # 首次显示完成布局后再按真实面板尺寸确定预览框大小
+        if hasattr(self, 'thumb_label'):
+            QTimer.singleShot(0, self._update_thumb_max_size)
+        # 无边框窗口偶发只画出局部控件，显示后补一次完整重绘
+        QTimer.singleShot(0, self.repaint)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange and hasattr(self, 'title_bar'):
+            self.title_bar.set_maximized(self.isMaximized())
+            if hasattr(self, '_resize_grips'):
+                self._resize_grips.update()
+
     def resizeEvent(self, event):
         """窗口尺寸变化时让预览框适度放大并同步缩略图，保持整体比例协调"""
         super().resizeEvent(event)
         self._update_thumb_max_size()
+        if hasattr(self, '_resize_grips'):
+            self._resize_grips.update()
+
+    def _on_tab_changed(self, index):
+        """切换到编辑页时布局才真正生效，此时再按控制面板实际尺寸确定预览框大小"""
+        if index == getattr(self, '_edit_tab_index', 1) and hasattr(self, 'thumb_label'):
+            QTimer.singleShot(0, self._update_thumb_max_size)
 
     def _update_thumb_max_size(self):
-        """窗口越宽预览框上限越大(180~280px)，并按新尺寸重渲染预览缩略图"""
+        """按控制面板可用空间计算预览框边长（112~180px），保持固定正方形并重绘缩略图"""
         if not hasattr(self, 'thumb_label'):
             return
-        grow = max(0.0, min(1.0, (self.width() - 960) / (1500 - 960)))
-        size = int(THUMB_MAX_SIZE + (280 - THUMB_MAX_SIZE) * grow)
-        self.thumb_label.setMaximumSize(size, size)
+        card = getattr(self, '_ctrl_card', None)
+        size = THUMB_MIN_SIZE
+        if card is not None and card.isVisible() and card.width() > 0 and card.height() > 0:
+            # 扣除控制面板其它控件所需的最小高度，剩余空间决定预览框大小
+            non_thumb_h = card.minimumSizeHint().height() - self.thumb_label.width()
+            allowed_h = card.height() - non_thumb_h
+            avail_w = card.width() - 16
+            size = int(max(THUMB_MIN_SIZE, min(THUMB_MAX_SIZE, allowed_h, avail_w)))
+        self.thumb_label.setFixedSize(size, size)
         if self._preset_hover_active:
             return
         src = self._last_preview_source
@@ -2499,15 +2728,12 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         # 应用修改进行中禁止退出：避免退出清理与写包线程竞态写坏游戏文件
         if self._is_applying():
-            QMessageBox.warning(self, t('tip'), t('msg_exit_while_applying'))
+            show_warning(self, t('tip'), t('msg_exit_while_applying'))
             event.ignore()
             return
         # 根据设置决定是否弹出退出确认对话框（设置页触发的重启不再二次确认）
         if self._confirm_on_exit and not self._restart_cmd:
-            ret = QMessageBox.question(self, t('msg_confirm_exit_title'),
-                t('msg_confirm_exit'),
-                QMessageBox.Yes | QMessageBox.No)
-            if ret != QMessageBox.Yes:
+            if not ask_confirm(self, t('msg_confirm_exit_title'), t('msg_confirm_exit')):
                 self._restart_cmd = None
                 event.ignore()
                 return
@@ -2526,7 +2752,7 @@ class MainWindow(QMainWindow):
             names = "\n".join(f"- {n}: {r}" for n, _s, r in unresolved[:8])
             debug_log(f"退出时有未解决备份: {unresolved}")
             try:
-                QMessageBox.warning(self, t('tip'),
+                show_warning(self, t('tip'),
                     t('msg_exit_unrestored').format(len(unresolved), f"{self._bak_dir}\n{names}"))
             except Exception:
                 pass

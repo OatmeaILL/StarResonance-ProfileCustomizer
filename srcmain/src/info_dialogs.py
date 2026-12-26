@@ -4,7 +4,7 @@
 import os
 
 from PyQt5.QtWidgets import (
-    QDialog, QVBoxLayout, QLabel, QTextBrowser, QPushButton,
+    QDialog, QLabel, QTextBrowser, QPushButton,
 )
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QPixmap, QDesktopServices
@@ -12,6 +12,8 @@ from PyQt5.QtGui import QPixmap, QDesktopServices
 from .constants import IMAGE_ABOUT, IMAGE_FAQ, IMAGE_TUTORIAL
 from .i18n import t, get_tutorial_html, get_faq_html, get_about_html
 from .paths import resource_path
+from .title_bar import WindowResizeGrips, setup_frameless_dialog
+from . import theme
 
 # 非模态对话框单例引用（key -> QDialog），避免反复点击堆积窗口与隐藏对象
 _singletons = {}
@@ -26,19 +28,20 @@ def _open_external_url(url):
         pass
 
 
-def _build_info_dialog(parent, title, html_text, image_name, min_size,
-                      btn_color, modal=True):
+def _build_info_dialog(parent, title, html_text, image_name, min_size, variant='primary', modal=True):
     """构建带图标的信息对话框"""
     dlg = QDialog(parent, Qt.Window)
     dlg.setModal(bool(modal))
     dlg.setWindowTitle(title)
     dlg.setMinimumSize(*min_size)
-    layout = QVBoxLayout(dlg)
+    layout = setup_frameless_dialog(dlg, title)
+    layout.setContentsMargins(14, 10, 14, 14)
+    layout.setSpacing(10)
 
     img_path = resource_path(os.path.join('image', image_name))
     if os.path.exists(img_path):
         lbl_img = QLabel()
-        pix = QPixmap(img_path).scaled(120, 120, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        pix = QPixmap(img_path).scaled(96, 96, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         lbl_img.setPixmap(pix)
         lbl_img.setAlignment(Qt.AlignCenter)
         layout.addWidget(lbl_img)
@@ -52,12 +55,14 @@ def _build_info_dialog(parent, title, html_text, image_name, min_size,
     layout.addWidget(text, 1)
 
     btn_ok = QPushButton(t('ok'))
-    btn_ok.setStyleSheet(
-        f"QPushButton {{ background-color: {btn_color}; color: white; font-weight: bold; "
-        f"padding: 8px 30px; border-radius: 4px; }}"
-    )
+    theme.set_variant(btn_ok, variant)
+    btn_ok.setMinimumWidth(110)
     btn_ok.clicked.connect(dlg.close if not modal else dlg.accept)
     layout.addWidget(btn_ok, alignment=Qt.AlignCenter)
+    # 初始焦点给确定按钮：正文区不出现输入态高亮，回车也能直接关闭
+    btn_ok.setFocus()
+    # 无边框窗口保留边缘缩放能力（教程/FAQ 正文较长时可拉大）
+    dlg._resize_grips = WindowResizeGrips(dlg)
     return dlg
 
 
@@ -88,7 +93,7 @@ def show_tutorial_dialog(parent):
     def _factory():
         return _build_info_dialog(
             parent, t('dialog_tutorial_title'), get_tutorial_html(), IMAGE_TUTORIAL,
-            (580, 620), "#3498db", modal=False,
+            (580, 620), 'primary', modal=False,
         )
     return _show_singleton_dialog('tutorial', parent, _factory)
 
@@ -98,7 +103,7 @@ def show_faq_dialog(parent):
     def _factory():
         return _build_info_dialog(
             parent, t('dialog_faq_title'), get_faq_html(), IMAGE_FAQ,
-            (500, 550), "#e67e22", modal=False,
+            (500, 550), 'orange', modal=False,
         )
     return _show_singleton_dialog('faq', parent, _factory)
 
@@ -107,7 +112,7 @@ def show_about_dialog(parent):
     """显示关于对话框（模态）"""
     dlg = _build_info_dialog(
         parent, t('dialog_about_title'), get_about_html(), IMAGE_ABOUT,
-        (450, 450), "#9b59b6", modal=True,
+        (450, 450), 'purple', modal=True,
     )
     dlg.setAttribute(Qt.WA_DeleteOnClose, False)
     dlg.exec_()

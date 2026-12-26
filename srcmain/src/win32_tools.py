@@ -6,12 +6,12 @@ import time
 import ctypes
 import ctypes.wintypes
 
-from PyQt5.QtWidgets import QMessageBox
 from PyQt5.QtCore import QTimer
 
 from .constants import GAME_PROCESS_NAMES, GAME_WINDOW_TITLES
 from .debug import debug_log
 from .i18n import t
+from .message_dialog import ask_confirm, show_warning
 
 try:
     import ctypes
@@ -251,7 +251,7 @@ class WindowCapture:
 
     def start(self, btn_capture_window):
         if not HAS_WIN32:
-            QMessageBox.warning(self._parent, t('tip'), t('warning'))
+            show_warning(self._parent, t('tip'), t('warning'))
             return
         debug_log("开始手动捕获游戏窗口")
         self._capturing = True
@@ -333,11 +333,7 @@ class WindowCapture:
         info_text = t('capture_confirm_text').format(
             window_title, process_name, pid.value, hwnd
         )
-        reply = QMessageBox.question(
-            self._parent, t('capture_confirm_title'), info_text,
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
-        )
-        if reply == QMessageBox.Yes:
+        if ask_confirm(self._parent, t('capture_confirm_title'), info_text):
             if self.on_captured:
                 self.on_captured(hwnd, window_title, process_name, pid.value)
         else:

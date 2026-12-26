@@ -81,6 +81,10 @@ _TRANSLATIONS = {
         'yes': '是',
         'no': '否',
         'close': '关闭',
+        'win_minimize': '最小化',
+        'win_maximize': '最大化',
+        'win_restore': '向下还原',
+        'win_close': '关闭',
         'tip': '提示',
         'warning': '警告',
         'error': '错误',
@@ -189,10 +193,10 @@ _TRANSLATIONS = {
         'preset_none': '（暂无预设）',
         'preset_placeholder': '（不选择预设）',
         'preset_item_format': '[{}] {}',
-        'preset_combo_tip': '选择预设后点击“载入预设”，会切换到对应类型并写入缓存。\n展开预设列表时，鼠标指向某个预设可在右下角预览效果。\n预设保存位置：{}',
+        'preset_combo_tip': '在下拉框中选中预设后会立即载入并写入对应类型缓存（也可点“载入预设”重新载入）。\n展开预设列表时，鼠标指向某个预设可在右下角预览效果。\n预设保存位置：{}',
         'crop_keyboard_tip': '拖动蓝框选择截取位置；方向键微调 1 像素，Shift+方向键移动 10 像素；滚轮缩放',
         'preset_save_tip': '把当前编辑的图片（含裁剪与调色）保存为预设，方便以后一键切换',
-        'preset_load_tip': '载入所选预设到编辑器，并写入对应类型的缓存',
+        'preset_load_tip': '重新载入所选预设到编辑器，并写入对应类型的缓存',
         'preset_delete_tip': '删除所选预设（不会影响已写入的缓存）',
         'preset_name_title': '保存预设',
         'preset_name_label': '预设名称：',
@@ -209,7 +213,7 @@ _TRANSLATIONS = {
         'preset_delete_failed': '删除预设失败：{}',
         'btn_next_step': ' 下一步',
         'btn_crop_ok': ' 确认裁剪',
-        'tip_must_enter_guild': "<span style='color:red; font-weight:bold;'>注意：务必先进入协会，再进行下一步。</span>",
+        'tip_must_enter_guild': "<span style='color:#C42B1C; font-weight:bold;'>注意：务必先进入协会，再进行下一步。</span>",
         'edit_type_none': '当前: 无',
         'edit_type_card': '当前: 名片 ({}x{})',
         'edit_type_avatar': '当前: 头像 ({}x{}, 1:1)',
@@ -317,6 +321,8 @@ _TRANSLATIONS = {
         'dialog_about_title': '关于',
         'dialog_settings_title': '设置',
 
+        'update_mirror_v4': '国内IPv4镜像下载',
+        'update_mirror_v6': '国内IPv4/IPv6镜像下载',
 
 
         # 设置窗口
@@ -333,6 +339,11 @@ _TRANSLATIONS = {
         'settings_saved': '设置已保存',
         'settings_about': '关于本工具',
         'settings_about_btn': '打开关于',
+        'settings_nav_general': '常规',
+        'settings_nav_data': '数据',
+        'settings_nav_about': '关于',
+        'settings_confirm_exit_desc': '关闭程序前先询问，避免误触退出。',
+        'settings_about_author': '作者：麦片',
         'settings_restart_hint': '语言切换后需要重启程序才能完整生效',
         'settings_btn_save': '保存设置',
         'settings_btn_close': '关闭',
@@ -363,6 +374,10 @@ _TRANSLATIONS = {
         'yes': 'Yes',
         'no': 'No',
         'close': 'Close',
+        'win_minimize': 'Minimize',
+        'win_maximize': 'Maximize',
+        'win_restore': 'Restore Down',
+        'win_close': 'Close',
         'tip': 'Tip',
         'warning': 'Warning',
         'error': 'Error',
@@ -471,10 +486,10 @@ _TRANSLATIONS = {
         'preset_none': '(No presets)',
         'preset_placeholder': '(No preset selected)',
         'preset_item_format': '[{}] {}',
-        'preset_combo_tip': 'Select a preset and click "Load preset" to switch to its type and update the cache.\nWhen the preset list is open, hover over a preset to preview it in the bottom-right thumbnail.\nPresets are stored in: {}',
+        'preset_combo_tip': 'Selecting a preset in the list loads it immediately and updates the cache for its type (or click "Load preset" to reload).\nWhen the preset list is open, hover over a preset to preview it in the bottom-right thumbnail.\nPresets are stored in: {}',
         'crop_keyboard_tip': 'Drag the blue box to choose the crop area; arrow keys nudge by 1px, Shift+arrow keys by 10px; mouse wheel zooms',
         'preset_save_tip': 'Save the current edited image (crop and adjustments) as a preset for quick switching later',
-        'preset_load_tip': 'Load the selected preset into the editor and write it to the cache for its type',
+        'preset_load_tip': 'Reload the selected preset into the editor and write it to the cache for its type',
         'preset_delete_tip': 'Delete the selected preset (does not affect the current cache)',
         'preset_name_title': 'Save Preset',
         'preset_name_label': 'Preset name:',
@@ -491,7 +506,7 @@ _TRANSLATIONS = {
         'preset_delete_failed': 'Failed to delete preset: {}',
         'btn_next_step': ' Next',
         'btn_crop_ok': ' Confirm Crop',
-        'tip_must_enter_guild': "<span style='color:red; font-weight:bold;'>Note: Make sure to enter the guild before proceeding.</span>",
+        'tip_must_enter_guild': "<span style='color:#C42B1C; font-weight:bold;'>Note: Make sure to enter the guild before proceeding.</span>",
         'edit_type_none': 'Current: None',
         'edit_type_card': 'Current: Card ({}x{})',
         'edit_type_avatar': 'Current: Avatar ({}x{}, 1:1)',
@@ -599,9 +614,9 @@ _TRANSLATIONS = {
         'dialog_about_title': 'About',
         'dialog_settings_title': 'Settings',
 
-        # Update dialog
+        'update_mirror_v4': 'IPv4 Mirror',
+        'update_mirror_v6': 'IPv4/IPv6 Mirror',
 
-        # Announcement bar
 
         # Settings
         'settings_language': 'Interface Language',
@@ -617,6 +632,11 @@ _TRANSLATIONS = {
         'settings_saved': 'Settings saved',
         'settings_about': 'About This Tool',
         'settings_about_btn': 'Open About',
+        'settings_nav_general': 'General',
+        'settings_nav_data': 'Data',
+        'settings_nav_about': 'About',
+        'settings_confirm_exit_desc': 'Ask before closing so the app is not closed by accident.',
+        'settings_about_author': 'Author: OatmeaILL',
         'settings_restart_hint': 'Language change requires restart to take full effect',
         'settings_btn_save': 'Save',
         'settings_btn_close': 'Close',
@@ -647,6 +667,10 @@ _TRANSLATIONS = {
         'yes': 'はい',
         'no': 'いいえ',
         'close': '閉じる',
+        'win_minimize': '最小化',
+        'win_maximize': '最大化',
+        'win_restore': '元に戻す',
+        'win_close': '閉じる',
         'tip': 'ヒント',
         'warning': '警告',
         'error': 'エラー',
@@ -718,8 +742,8 @@ _TRANSLATIONS = {
         'btn_import_card_tip': '名刺に使用する画像を選択',
         'btn_import_avatar': ' アバター',
         'btn_import_avatar_tip': 'アバターに使用する画像を選択',
-        'btn_reset_pos': ' 位置リセット',
-        'btn_reset_img': ' 画像リセット',
+        'btn_reset_pos': ' 位置を戻す',
+        'btn_reset_img': ' 画像を戻す',
         'edit_color_comp_hint': '色味補正',
         'edit_color_comp_tip': 'チェックすると書き込み前に画像へ逆補正（Bloom 反転を含む）を適用し、ゲーム内後処理による色ずれ・暗部の持ち上がり・ハイライト圧縮を打ち消します。オフにすると原図をそのまま書き込み、比較できます',
         'btn_ingame_preview': 'プレビュー',
@@ -755,10 +779,10 @@ _TRANSLATIONS = {
         'preset_none': '（プリセットなし）',
         'preset_placeholder': '（プリセット未選択）',
         'preset_item_format': '[{}] {}',
-        'preset_combo_tip': 'プリセットを選択して「読み込み」を押すと、対応する種類に切り替えてキャッシュに書き込みます。\n一覧を開いている間、項目にカーソルを合わせると右下のサムネイルにプレビューが表示されます。\n保存場所：{}',
+        'preset_combo_tip': '一覧でプリセットを選ぶとすぐに読み込まれ、対応する種類のキャッシュに書き込まれます（「読み込み」で再読み込みも可能）。\n一覧を開いている間、項目にカーソルを合わせると右下のサムネイルにプレビューが表示されます。\n保存場所：{}',
         'crop_keyboard_tip': '青い枠をドラッグして切り抜き位置を選択。矢印キーで 1px、Shift+矢印キーで 10px 微調整、ホイールでズーム',
         'preset_save_tip': '現在編集中の画像（切り抜きと色調整を含む）をプリセットとして保存します',
-        'preset_load_tip': '選択したプリセットをエディターに読み込み、対応する種類のキャッシュに書き込みます',
+        'preset_load_tip': '選択したプリセットをエディターに再読み込みし、対応する種類のキャッシュに書き込みます',
         'preset_delete_tip': '選択したプリセットを削除します（現在のキャッシュには影響しません）',
         'preset_name_title': 'プリセットを保存',
         'preset_name_label': 'プリセット名：',
@@ -775,7 +799,7 @@ _TRANSLATIONS = {
         'preset_delete_failed': 'プリセットの削除に失敗しました：{}',
         'btn_next_step': ' 次へ',
         'btn_crop_ok': ' 切り抜き確定',
-        'tip_must_enter_guild': "<span style='color:red; font-weight:bold;'>注意：必ずギルドに入ってから次へ進んでください。</span>",
+        'tip_must_enter_guild': "<span style='color:#C42B1C; font-weight:bold;'>注意：必ずギルドに入ってから次へ進んでください。</span>",
         'edit_type_none': '現在: なし',
         'edit_type_card': '現在: 名刺 ({}x{})',
         'edit_type_avatar': '現在: アバター ({}x{}, 1:1)',
@@ -883,9 +907,9 @@ _TRANSLATIONS = {
         'dialog_about_title': 'このツールについて',
         'dialog_settings_title': '設定',
 
-        # 更新ダイアログ
+        'update_mirror_v4': 'IPv4ミラー',
+        'update_mirror_v6': 'IPv4/IPv6ミラー',
 
-        # お知らせバー
 
         # 設定
         'settings_language': 'インターフェース言語',
@@ -901,6 +925,11 @@ _TRANSLATIONS = {
         'settings_saved': '設定を保存しました',
         'settings_about': 'このツールについて',
         'settings_about_btn': 'このツールについて',
+        'settings_nav_general': '一般',
+        'settings_nav_data': 'データ',
+        'settings_nav_about': 'このツール',
+        'settings_confirm_exit_desc': '誤って終了しないよう、閉じる前に確認します。',
+        'settings_about_author': '作者：OatmeaILL',
         'settings_restart_hint': '言語変更は再起動後に完全反映されます',
         'settings_btn_save': '保存',
         'settings_btn_close': '閉じる',
@@ -965,21 +994,21 @@ _CARD_STEPS_TEXTS = {
         {'text': '1.进入协会并站在拍照点位。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
         {'text': '2.选中"拍名片"后按F进入界面。在角色动作中选择「坐下」坐下后点击暂停动作。随后在背景中选中我们要自定义的图片。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
         {'text': '3.游戏窗口变得更细长后，回到游戏，拖动鼠标将橙色的摄像框向上拖到最顶端。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
-        {'text': '4.游戏窗口分辨率发生变化后，再次手动上下随意拖动一下橙色摄像框，<span style="color:red;">否则名片会无法正常显示。</span>拖动完毕后按 Z 或 V 键拍照。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
+        {'text': '4.游戏窗口分辨率发生变化后，再次手动上下随意拖动一下橙色摄像框，<span style="color:#C42B1C;">否则名片会无法正常显示。</span>拖动完毕后按 Z 或 V 键拍照。', 'hint': '完成后点击「下一步」进入下一步。', 'hint_color': 'green'},
         {'text': '5.名片已更改完毕。点击确认上传即可。', 'hint': '完成后点击「下一步」完成流程。', 'hint_color': 'green'},
     ],
     'en': [
         {'text': '1. Enter the guild and stand at the photo spot.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
         {'text': '2. Select "Take Profile Card", press F to enter. Choose the "Sit" pose and pause it. Then select the background image to customize.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
         {'text': '3. After the window becomes tall and narrow, go back to the game and drag the orange camera frame to the very top.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
-        {'text': '4. After the resolution changes, <span style="color:red;">manually drag the orange camera frame up and down a bit, otherwise the card will not display correctly.</span> Then press Z or V to take a photo.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
+        {'text': '4. After the resolution changes, <span style="color:#C42B1C;">manually drag the orange camera frame up and down a bit, otherwise the card will not display correctly.</span> Then press Z or V to take a photo.', 'hint': 'Click "Next" when done.', 'hint_color': 'green'},
         {'text': '5. Card replacement is complete. Click confirm to upload.', 'hint': 'Click "Next" to finish.', 'hint_color': 'green'},
     ],
     'ja': [
         {'text': '1. ギルドに入り、撮影スポットに立つ。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '2. 「プロフィールカード撮影」を選択し、Fキーで入力。「座る」ポーズを選択して一時停止。カスタマイズしたい背景画像を選択。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '3. ウィンドウが細長くなったら、ゲームに戻り、オレンジ色の撮影フレームを一番上までドラッグ。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
-        {'text': '4. 解像度が変更されたら、<span style="color:red;">オレンジ色の撮影フレームを上下にドラッグしてください。そうしないとカードが正しく表示されません。</span>その後 Z または V キーで撮影。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
+        {'text': '4. 解像度が変更されたら、<span style="color:#C42B1C;">オレンジ色の撮影フレームを上下にドラッグしてください。そうしないとカードが正しく表示されません。</span>その後 Z または V キーで撮影。', 'hint': '完了したら「次へ」をクリック。', 'hint_color': 'green'},
         {'text': '5. 名刺の変更が完了しました。アップロードを確認してください。', 'hint': '「次へ」をクリックして完了。', 'hint_color': 'green'},
     ],
 }
@@ -1027,7 +1056,7 @@ _EULA_TEMPLATES = {
         "<p>本工具仅供交流与学习使用，原理为修改本地游戏文件，"
         "可能导致游戏损坏、数据异常，并存在封号风险。<br>"
         "请自行决定是否使用，作者不对任何后果负责。</p>"
-        "<p style='color:red;'><b>程序版本为v{version} 可能存在漏洞，若发现漏洞可以拷打麦片。</b></p>"
+        "<p style='color:#C42B1C;'><b>程序版本为v{version} 可能存在漏洞，若发现漏洞可以拷打麦片。</b></p>"
     ),
     'en': (
         "<h3>User Agreement</h3><hr>"
@@ -1035,155 +1064,150 @@ _EULA_TEMPLATES = {
         "It modifies local game files, which may cause game corruption, "
         "data anomalies, and account suspension risk.<br>"
         "Use at your own risk. The author assumes no responsibility.</p>"
-        "<p style='color:red;'><b>Version v{version} may have bugs. Report any issues to the author.</b></p>"
+        "<p style='color:#C42B1C;'><b>Version v{version} may have bugs. Report any issues to the author.</b></p>"
     ),
     'ja': (
         "<h3>利用規約</h3><hr>"
         "<p>このツールは学習・交流目的のみです。ローカルゲームファイルを変更するため、"
         "ゲームの破損、データ異常、アカウント停止のリスクがあります。<br>"
         "自己責任でご使用ください。作者は一切の責任を負いません。</p>"
-        "<p style='color:red;'><b>バージョン v{version} にはバグがある可能性があります。問題があれば報告してください。</b></p>"
+        "<p style='color:#C42B1C;'><b>バージョン v{version} にはバグがある可能性があります。問題があれば報告してください。</b></p>"
     ),
 }
 
 
 _TUTORIAL_HTML = {
     'zh': """
-<h2>使用教程</h2>
-<hr>
-<h3>第一步：选择游戏目录</h3>
-<p>点击「选择目录」，找到星痕共鸣的安装文件夹。<br>
-通常路径类似：<code>D:\\WeGameApps\\rail_apps\\STAR RESONANSE(2001991)...</code>，程序会自动识别数据包所在位置。</p>
+<h2 style="color:#111827;">使用教程</h2>
+<p style="color:#6B7280; font-size:11px;">按以下四步完成名片 / 头像更换；<span style="color:#0067C0;"><b>蓝色文字</b></span> 为界面按钮或选项名称。</p>
 
-<h3>第二步：查找资源</h3>
-<p>点击「扫描数据包」后，再点击「开始查找」。<br>
-程序会自动在数据包中搜索名片和头像相关的图片资源。<br>
-找到后会自动分配为名片和头像，显示在下方表格中。</p>
+<h3><span style="color:#0067C0;">01</span>&nbsp;&nbsp;选择游戏目录</h3>
+<p>点击 <span style="color:#0067C0;"><b>选择目录</b></span>，选中游戏安装文件夹，程序会自动定位数据包。</p>
+<p style="color:#6B7280; font-size:11px;">示例路径：<span style="background-color:#EEF2F7;">D:\\WeGameApps\\rail_apps\\STAR RESONANSE(2001991)</span></p>
 
-<h3>第三步：编辑图片</h3>
-<p style="color:red;"><b>注意！请务必先打开游戏进入协会，再进行下面的步骤，否则加载页面会卡死。</b></p>
-<p>切换到「编辑图片」选项卡：<br>
-1. 点击「选择名片」或「选择头像」，选择你想要的图片<br>
-2. 在预览区按住蓝色选框内部拖动可移动选框；拖动选框外的区域可平移图片（图片平移时选框保持不动）<br>
-3. 方向键可微调蓝色选框位置（1 像素），Shift + 方向键移动 10 像素；滚轮或缩放滑块调整选框大小<br>
-4. 调节亮度、对比度、饱和度、色温改善观感，每项右侧的 +/- 按钮可继续微调<br>
-5. 「复位图片」重置位置与缩放，「重置图片」恢复调色参数<br>
-6. 勾选「对齐游戏内色调」（默认开启）：写包前会对图片做反向色彩补偿（含 Bloom 反演），抵消游戏内后处理造成的偏色、暗部抬亮和高光压缩；取消勾选则写入原图，便于对比<br>
-7. 点击「效果预览」可离线查看写入游戏后的效果：左栏为处理后源图、中栏为实际写入的预补偿贴图、右栏为预测的游戏内效果；弹窗内可切换名片/头像、调整 Bloom 强度与高光上限，并可保存图片（不消耗拍照道具）<br>
-8. 预设：点击「保存为预设」保存当前裁剪结果与调色参数（只保存裁剪后的图，不保存原始大图），之后在「预设」下拉框选中并点「载入预设」即可载入；「删除预设」用于清理不需要的预设；展开预设列表时，鼠标指向某个预设会在右下角预览其效果<br>
-9. 点击右下角预览框可弹出大图预览窗口，调整参数时实时更新<br>
-10. 点击「确认裁剪」保存裁剪结果<br>
-11. 裁剪完成后点击「下一步」</p>
+<h3><span style="color:#0067C0;">02</span>&nbsp;&nbsp;查找资源</h3>
+<ol>
+<li>点击 <span style="color:#0067C0;"><b>扫描数据包</b></span>，等待扫描完成。</li>
+<li>点击 <span style="color:#0067C0;"><b>开始查找</b></span>，程序会搜索名片与头像贴图。</li>
+<li>结果在下方表格中自动分配为 <b>名片</b> 和 <b>头像</b>；如需修改，选中一行后点击 <span style="color:#0067C0;"><b>设为名片</b></span> 或 <span style="color:#0067C0;"><b>设为头像</b></span>（名片、头像各只能设置一个数据包）。</li>
+</ol>
 
-<h3>第四步：更换操作</h3>
-<p>切换到「更换操作」选项卡：<br>
-1. 先启动游戏，确保程序检测到游戏窗口（显示绿色"已连接"）<br>
-2. <b>如果未检测到游戏（如台服、日服、国际服等），点击「手动捕获游戏窗口」按钮，然后点击游戏窗口即可</b><br>
-3. <b>若手动捕获仍无效，请尝试以管理员权限运行本程序</b><br>
-4. <b>请先将游戏从全屏切换为窗口化！</b><br>
-5. 进入游戏中的协会，站在拍照点位<br>
-6. 点击「开始更换名片」或「开始更换头像」<br>
-7. 按照提示一步步操作，每完成一步点击「下一步」<br>
-8. 程序会自动调整游戏窗口大小，请按提示操作</p>
+<h3><span style="color:#0067C0;">03</span>&nbsp;&nbsp;编辑图片</h3>
+<table width="100%" cellspacing="0" cellpadding="8" bgcolor="#FDECEA"><tr><td><b style="color:#C42B1C;">注意：请先启动游戏并进入协会，再进行本步骤，否则加载页面会卡死。</b></td></tr></table>
+<p>切换到 <span style="color:#0067C0;"><b>编辑图片</b></span> 选项卡：</p>
+<ol>
+<li><b>导入：</b>点击 <span style="color:#0067C0;"><b>选择名片</b></span> 或 <span style="color:#0067C0;"><b>选择头像</b></span> 选择图片。</li>
+<li><b>调整选框：</b>拖动蓝框内部移动选框；拖动框外平移图片；方向键微调 1px（Shift + 方向键 10px）；滚轮或缩放滑块调整选框大小。</li>
+<li><b>调色：</b>调整亮度、对比度、饱和度、色温，<b>R / - / +</b> 可微调；<span style="color:#0067C0;"><b>复位图片</b></span> 重置位置与缩放，<span style="color:#0067C0;"><b>重置图片</b></span> 恢复调色参数。</li>
+<li><b>对齐游戏内色调</b>（默认开启）：写入前自动做反向色彩补偿，抵消游戏内偏色与明暗变化；取消勾选则写入原图，便于对比。</li>
+<li><b>效果预览：</b>点击 <span style="color:#0067C0;"><b>效果预览</b></span> 离线查看游戏内效果（左：处理后源图，中：写入贴图，右：预测效果），可调 Bloom / 高光上限并保存图片，不消耗拍照道具。</li>
+<li><b>预设：</b><span style="color:#0067C0;"><b>保存为预设</b></span> 保存当前裁剪与调色（不含原始大图）；在下拉框中选中预设会立即载入（也可点 <span style="color:#0067C0;"><b>载入预设</b></span> 重新载入）；<span style="color:#0067C0;"><b>删除预设</b></span> 清理；悬停预设可在右下角预览。</li>
+<li><b>确认：</b>点击右下角预览框可看大图；点击 <span style="color:#0067C0;"><b>确认裁剪</b></span> 保存裁剪结果，再点 <span style="color:#0067C0;"><b>下一步</b></span>。</li>
+</ol>
+
+<h3><span style="color:#0067C0;">04</span>&nbsp;&nbsp;更换操作</h3>
+<table width="100%" cellspacing="0" cellpadding="8" bgcolor="#FDECEA"><tr><td><b style="color:#C42B1C;">开始前：游戏必须为窗口模式；先启动游戏、进入协会并站到拍照点。</b></td></tr></table>
+<p>切换到 <span style="color:#0067C0;"><b>更换操作</b></span> 选项卡：</p>
+<ol>
+<li>确认游戏状态为绿色 <span style="color:#0C650C;"><b>已连接</b></span>。未检测到（台服 / 日服 / 国际服等）：点 <span style="color:#0067C0;"><b>手动捕获游戏窗口</b></span>，再点击游戏窗口；仍无效则以管理员身份运行本程序。</li>
+<li>点击 <span style="color:#0067C0;"><b>开始更换名片</b></span> 或 <span style="color:#0067C0;"><b>开始更换头像</b></span>。</li>
+<li>按界面提示逐步操作，每完成一步点击 <span style="color:#0067C0;"><b>下一步</b></span>；程序会自动调整游戏窗口大小。</li>
+</ol>
 
 <h3>注意事项</h3>
-<p>- 替换前请确保已进入协会场景<br>
-- 请勿在替换过程中切换场景或关闭游戏<br>
-- 提交前可先用「效果预览」确认游戏内效果，避免浪费拍照道具<br>
-- 如遇问题，点击「还原」按钮可恢复原始文件<br>
-- 退出程序时会自动还原备份</p>
+<ul>
+<li>替换过程中不要切换场景或关闭游戏。</li>
+<li>提交前先用 <span style="color:#0067C0;"><b>效果预览</b></span> 确认效果，避免浪费拍照道具。</li>
+<li>出现异常可点击 <span style="color:#0067C0;"><b>还原</b></span> 恢复原文件；退出程序时会自动还原备份。</li>
+</ul>
 """,
     'en': """
-<h2>Tutorial</h2>
-<hr>
-<h3>Step 1: Select Game Directory</h3>
-<p>Click "Select Dir" and locate the Blue Protocol: Star Resonance installation folder.<br>
-Typical path: <code>...\\Steam\\steamapps\\common\\Star Resonance</code> or your game launcher's install folder<br>
-The program will automatically detect the data package location.</p>
+<h2 style="color:#111827;">Tutorial</h2>
+<p style="color:#6B7280; font-size:11px;">Four steps to replace your card / avatar. <span style="color:#0067C0;"><b>Blue text</b></span> marks buttons and options in the app.</p>
 
-<h3>Step 2: Find Resources</h3>
-<p>Click "Scan Packages", then click "Start Search".<br>
-The program will search for profile card and avatar resources in the data packages.<br>
-Results are auto-assigned as card and avatar, shown in the table below.</p>
+<h3><span style="color:#0067C0;">01</span>&nbsp;&nbsp;Select Game Folder</h3>
+<p>Click <span style="color:#0067C0;"><b>Select Dir</b></span> and choose the game installation folder; the app locates the packages automatically.</p>
+<p style="color:#6B7280; font-size:11px;">Example: <span style="background-color:#EEF2F7;">...\\Steam\\steamapps\\common\\Star Resonance</span></p>
 
-<h3>Step 3: Edit Image</h3>
-<p style="color:red;"><b>Important! Launch the game and enter the guild BEFORE this step, or the loading screen will freeze.</b></p>
-<p>Switch to the "Edit Image" tab:<br>
-1. Click "Card" or "Avatar" to choose your image<br>
-2. Drag inside the blue selection box to move it; drag outside the box to pan the image (the box stays fixed)<br>
-3. Arrow keys nudge the blue box by 1px (Shift + arrow keys by 10px); the mouse wheel or zoom slider resizes the box<br>
-4. Adjust brightness, contrast, saturation and color temperature; the +/- buttons give finer steps<br>
-5. "Reset Pos" resets position and zoom, "Reset Img" restores the color parameters<br>
-6. Keep "Match tone" checked (default): the image is pre-compensated (including Bloom inversion) before writing to the package, cancelling the in-game post-processing color shift, shadow lift and highlight compression; uncheck to write the raw image for comparison<br>
-7. Click "Preview" to check the in-game result offline: left = processed source, middle = the pre-compensated texture actually written, right = predicted in-game result. Inside the dialog you can switch Card/Avatar, tune Bloom strength and the highlight limit, and save images without consuming photo items<br>
-8. Presets: click "Save preset" to store the current cropped result and color settings (only the cropped image is stored, never the original large file); pick it in the "Preset" list and click "Load preset" to load it later. "Delete preset" removes one; hovering a preset in the open list previews it in the bottom-right thumbnail<br>
-9. Click the preview area at the bottom right for a large real-time preview window<br>
-10. Click "Confirm Crop" to save the crop<br>
-11. After cropping, click "Next"</p>
+<h3><span style="color:#0067C0;">02</span>&nbsp;&nbsp;Find Resources</h3>
+<ol>
+<li>Click <span style="color:#0067C0;"><b>Scan Packages</b></span> and wait until scanning finishes.</li>
+<li>Click <span style="color:#0067C0;"><b>Start Search</b></span> to search for card and avatar textures.</li>
+<li>Results appear in the table and are auto-assigned to <b>Card</b> and <b>Avatar</b>. To change, select a row and click <span style="color:#0067C0;"><b>Set as Card</b></span> or <span style="color:#0067C0;"><b>Set as Avatar</b></span> (one package each).</li>
+</ol>
 
-<h3>Step 4: Apply Changes</h3>
-<p>Switch to the "Apply Changes" tab:<br>
-1. Launch the game and ensure it's detected (green "Connected")<br>
-2. <b>If not detected (TW, JP, international servers), click "Capture Game Window" and click the game window</b><br>
-3. <b>If capture fails, try running as administrator</b><br>
-4. <b>Switch the game from fullscreen to windowed mode first!</b><br>
-5. Enter the guild and stand at the photo spot<br>
-6. Click "Replace Card" or "Replace Avatar"<br>
-7. Follow the prompts step by step, clicking "Next" after each step<br>
-8. The program will automatically adjust the game window size</p>
+<h3><span style="color:#0067C0;">03</span>&nbsp;&nbsp;Edit Image</h3>
+<table width="100%" cellspacing="0" cellpadding="8" bgcolor="#FDECEA"><tr><td><b style="color:#C42B1C;">Important: launch the game and enter the guild BEFORE this step, or the loading screen will freeze.</b></td></tr></table>
+<p>Switch to the <span style="color:#0067C0;"><b>Edit Image</b></span> tab:</p>
+<ol>
+<li><b>Import:</b> click <span style="color:#0067C0;"><b>Card</b></span> or <span style="color:#0067C0;"><b>Avatar</b></span> to choose an image.</li>
+<li><b>Selection box:</b> drag inside the blue box to move it; drag outside to pan the image; arrow keys nudge 1px (Shift + arrows 10px); wheel or zoom slider resizes the box.</li>
+<li><b>Color:</b> adjust brightness, contrast, saturation and temperature; use <b>R / - / +</b> for fine steps. <span style="color:#0067C0;"><b>Reset Pos</b></span> resets position and zoom, <span style="color:#0067C0;"><b>Reset Img</b></span> restores color settings.</li>
+<li><b>Match tone</b> (on by default): pre-compensates the image to cancel in-game color shift and tone changes; uncheck to write the raw image for comparison.</li>
+<li><b>Preview:</b> click <span style="color:#0067C0;"><b>Preview</b></span> to check the in-game result offline (left: processed source, middle: written texture, right: predicted result). Tune Bloom / highlight limit and save images without using photo items.</li>
+<li><b>Presets:</b> <span style="color:#0067C0;"><b>Save preset</b></span> stores the current crop and color settings (without the original large image); selecting a preset in the list loads it immediately (or click <span style="color:#0067C0;"><b>Load preset</b></span> to reload it); <span style="color:#0067C0;"><b>Delete preset</b></span> removes it; hover a preset to preview it at bottom right.</li>
+<li><b>Confirm:</b> click the bottom-right preview box for a large view; click <span style="color:#0067C0;"><b>Confirm Crop</b></span> to save the crop, then <span style="color:#0067C0;"><b>Next</b></span>.</li>
+</ol>
+
+<h3><span style="color:#0067C0;">04</span>&nbsp;&nbsp;Apply Changes</h3>
+<table width="100%" cellspacing="0" cellpadding="8" bgcolor="#FDECEA"><tr><td><b style="color:#C42B1C;">Before starting: the game must be in windowed mode; launch it, enter the guild and stand at the photo spot.</b></td></tr></table>
+<p>Switch to the <span style="color:#0067C0;"><b>Apply Changes</b></span> tab:</p>
+<ol>
+<li>Make sure the status is green <span style="color:#0C650C;"><b>Connected</b></span>. If not detected (TW / JP / international servers), click <span style="color:#0067C0;"><b>Capture Game Window</b></span> and then click the game window; if that fails, run the app as administrator.</li>
+<li>Click <span style="color:#0067C0;"><b>Replace Card</b></span> or <span style="color:#0067C0;"><b>Replace Avatar</b></span>.</li>
+<li>Follow the prompts and click <span style="color:#0067C0;"><b>Next</b></span> after each step; the app resizes the game window automatically.</li>
+</ol>
 
 <h3>Notes</h3>
-<p>- Make sure you've entered the guild before replacing<br>
-- Do not switch scenes or close the game during replacement<br>
-- Use "Preview" before submitting to check the in-game result and avoid wasting photo items<br>
-- Click "Restore" to recover original files if issues occur<br>
-- Backups are automatically restored on exit</p>
+<ul>
+<li>Do not switch scenes or close the game during replacement.</li>
+<li>Use <span style="color:#0067C0;"><b>Preview</b></span> before submitting to avoid wasting photo items.</li>
+<li>If anything goes wrong, click <span style="color:#0067C0;"><b>Restore</b></span> to recover original files; backups are restored automatically on exit.</li>
+</ul>
 """,
     'ja': """
-<h2>チュートリアル</h2>
-<hr>
-<h3>ステップ 1：ゲームディレクトリの選択</h3>
-<p>「ディレクトリ選択」をクリックし、星痕共鳴のインストールフォルダを選択。<br>
-一般的なパス：<code>...\\Steam\\steamapps\\common\\Star Resonance</code> またはゲームランチャーのインストールフォルダ<br>
-プログラムが自動的にデータパッケージの場所を検出します。</p>
+<h2 style="color:#111827;">チュートリアル</h2>
+<p style="color:#6B7280; font-size:11px;">次の 4 ステップで名刺 / アバターを変更します。<span style="color:#0067C0;"><b>青色の文字</b></span> は画面のボタンや項目名です。</p>
 
-<h3>ステップ 2：リソースの検索</h3>
-<p>「パッケージスキャン」をクリック後、「検索開始」をクリック。<br>
-データパッケージ内のプロフィールカードとアバターのリソースを自動検索します。<br>
-結果は名刺とアバターに自動割り当てされ、下のテーブルに表示されます。</p>
+<h3><span style="color:#0067C0;">01</span>&nbsp;&nbsp;ゲームフォルダを選択</h3>
+<p><span style="color:#0067C0;"><b>ディレクトリ選択</b></span> をクリックし、ゲームのインストールフォルダを選びます（データパッケージは自動検出されます）。</p>
+<p style="color:#6B7280; font-size:11px;">例：<span style="background-color:#EEF2F7;">...\\Steam\\steamapps\\common\\Star Resonance</span></p>
 
-<h3>ステップ 3：画像の編集</h3>
-<p style="color:red;"><b>重要！先にゲームを起動してギルドに入ってからこのステップを行ってください。そうしないとロード画面がフリーズします。</b></p>
-<p>「画像編集」タブに切り替え：<br>
-1. 「名刺」または「アバター」をクリックして画像を選択<br>
-2. 青い選択枠の内側をドラッグすると枠が移動し、外側をドラッグすると画像が移動します（枠は固定）<br>
-3. 方向キーで青い枠を 1 ピクセルずつ微調整（Shift + 方向キーで 10 ピクセル）。ホイールまたはズームスライダーで枠のサイズを調整<br>
-4. 明るさ、コントラスト、彩度、色温度を調整。各項目の +/- ボタンでさらに微調整できます<br>
-5. 「位置リセット」で位置とズームを、「画像リセット」で色パラメータを初期化<br>
-6. 「色味補正」（既定でオン）をチェックすると、書き込み前に逆補正（Bloom 反転を含む）を行い、ゲーム内後処理による色ずれ・暗部の持ち上がり・ハイライト圧縮を打ち消します。オフにすると原図をそのまま書き込みます<br>
-7. 「プレビュー」でゲーム内結果をオフライン確認できます：左＝処理後の元画像、中央＝実際に書き込む事前補正テクスチャ、右＝予測されるゲーム内結果。ウィンドウ内で名刺/アバターの切り替え、Bloom 強度とハイライト上限の調整、画像の保存が可能です（撮影アイテムは消費しません）<br>
-8. プリセット：「保存」で現在の切り抜き結果と色設定を保存し（保存されるのは切り抜き後の画像のみで、元の大容量ファイルは保存しません）、一覧から選んで「読み込み」で読み込めます。「削除」で不要なプリセットを削除。一覧を開いて項目にカーソルを合わせると右下にプレビューが表示されます<br>
-9. 右下のプレビューエリアをクリックすると拡大プレビューが開きます（リアルタイム更新）<br>
-10. 「切り抜き確定」で保存<br>
-11. 切り抜き後、「次へ」をクリック</p>
+<h3><span style="color:#0067C0;">02</span>&nbsp;&nbsp;リソースを検索</h3>
+<ol>
+<li><span style="color:#0067C0;"><b>パッケージスキャン</b></span> をクリックし、完了まで待ちます。</li>
+<li><span style="color:#0067C0;"><b>検索開始</b></span> をクリックすると、名刺とアバターのテクスチャを検索します。</li>
+<li>結果は下の表に表示され、<b>名刺</b> と <b>アバター</b> に自動割り当てされます。変更する場合は行を選び、<span style="color:#0067C0;"><b>名刺に設定</b></span> または <span style="color:#0067C0;"><b>アバターに設定</b></span> をクリックします（それぞれ 1 つのみ）。</li>
+</ol>
 
-<h3>ステップ 4：交換作業</h3>
-<p>「交換作業」タブに切り替え：<br>
-1. ゲームを起動し、検出されていることを確認（緑色の「接続済み」）<br>
-2. <b>検出されない場合（台湾、日本、国際サーバー等）、「ゲームウィンドウをキャプチャ」をクリックし、ゲームウィンドウをクリック</b><br>
-3. <b>キャプチャが失敗する場合、管理者として実行してください</b><br>
-4. <b>先にゲームをフルスクリーンからウィンドウモードに切り替えてください！</b><br>
-5. ギルドに入り、撮影スポットに立つ<br>
-6. 「名刺を交換」または「アバターを交換」をクリック<br>
-7. 画面の指示に従い、各ステップ完了後に「次へ」をクリック<br>
-8. プログラムが自動的にゲームウィンドウサイズを調整します</p>
+<h3><span style="color:#0067C0;">03</span>&nbsp;&nbsp;画像を編集</h3>
+<table width="100%" cellspacing="0" cellpadding="8" bgcolor="#FDECEA"><tr><td><b style="color:#C42B1C;">注意：先にゲームを起動してギルドに入ってからこの手順を行ってください。そうしないとロード画面がフリーズします。</b></td></tr></table>
+<p><span style="color:#0067C0;"><b>画像編集</b></span> タブに切り替えます：</p>
+<ol>
+<li><b>読み込み：</b><span style="color:#0067C0;"><b>名刺</b></span> または <span style="color:#0067C0;"><b>アバター</b></span> をクリックして画像を選択します。</li>
+<li><b>選択枠：</b>青い枠の内側をドラッグすると枠が移動し、外側をドラッグすると画像が移動します。方向キーで 1px（Shift + 方向キーで 10px）、ホイールまたはズームスライダーで枠のサイズを調整します。</li>
+<li><b>色調整：</b>明るさ・コントラスト・彩度・色温度を調整し、<b>R / - / +</b> で微調整できます。<span style="color:#0067C0;"><b>位置を戻す</b></span> で位置とズーム、<span style="color:#0067C0;"><b>画像を戻す</b></span> で色設定を初期化します。</li>
+<li><b>色味補正</b>（既定でオン）：書き込み前に逆補正を行い、ゲーム内の色ずれや明暗の変化を打ち消します。オフにすると原図をそのまま書き込みます。</li>
+<li><b>プレビュー：</b><span style="color:#0067C0;"><b>プレビュー</b></span> でゲーム内の結果をオフライン確認できます（左：処理後の元画像、中央：書き込むテクスチャ、右：予測結果）。Bloom / ハイライト上限の調整や画像保存が可能で、撮影アイテムは消費しません。</li>
+<li><b>プリセット：</b><span style="color:#0067C0;"><b>保存</b></span> で現在の切り抜きと色設定を保存し（元の大容量画像は含みません）、一覧で選ぶとすぐに読み込まれます（<span style="color:#0067C0;"><b>読み込み</b></span> で再読み込みも可能）。<span style="color:#0067C0;"><b>削除</b></span> で削除できます。項目にカーソルを合わせると右下にプレビューが表示されます。</li>
+<li><b>確定：</b>右下のプレビュー枠をクリックすると拡大表示できます。<span style="color:#0067C0;"><b>切り抜き確定</b></span> で保存し、<span style="color:#0067C0;"><b>次へ</b></span> をクリックします。</li>
+</ol>
+
+<h3><span style="color:#0067C0;">04</span>&nbsp;&nbsp;交換作業</h3>
+<table width="100%" cellspacing="0" cellpadding="8" bgcolor="#FDECEA"><tr><td><b style="color:#C42B1C;">開始前に：ゲームはウィンドウモードにしてください。ゲームを起動し、ギルドに入って撮影スポットに立ちます。</b></td></tr></table>
+<p><span style="color:#0067C0;"><b>交換作業</b></span> タブに切り替えます：</p>
+<ol>
+<li>状態が緑色の <span style="color:#0C650C;"><b>接続済み</b></span> であることを確認します。未検出の場合（台湾・日本・国際サーバーなど）は <span style="color:#0067C0;"><b>ゲームウィンドウをキャプチャ</b></span> をクリックしてゲームウィンドウを選択します。失敗する場合は管理者として実行してください。</li>
+<li><span style="color:#0067C0;"><b>名刺を交換</b></span> または <span style="color:#0067C0;"><b>アバターを交換</b></span> をクリックします。</li>
+<li>画面の指示に従い、各ステップ完了後に <span style="color:#0067C0;"><b>次へ</b></span> をクリックします。ゲームウィンドウのサイズは自動調整されます。</li>
+</ol>
 
 <h3>注意事項</h3>
-<p>- 交換前にギルドシーンに入っていることを確認<br>
-- 交換中にシーンを切り替えたりゲームを閉じないでください<br>
-- 提出前に「プレビュー」でゲーム内の仕上がりを確認すると、撮影アイテムの無駄遣いを防げます<br>
-- 問題があれば「復元」ボタンで元のファイルを復元<br>
-- 終了時にバックアップを自動復元</p>
+<ul>
+<li>交換中はシーンを切り替えたりゲームを閉じたりしないでください。</li>
+<li>提出前に <span style="color:#0067C0;"><b>プレビュー</b></span> で確認し、撮影アイテムの無駄を防ぎましょう。</li>
+<li>問題が発生した場合は <span style="color:#0067C0;"><b>復元</b></span> で元のファイルに戻せます。終了時にもバックアップは自動復元されます。</li>
+</ul>
 """,
 }
 
@@ -1279,14 +1303,14 @@ _ABOUT_HTML = {
 <hr>
 <p><b>麦麦子名片头像修改工具</b></p>
 <p>作者：麦片</p>
-<p>GitHub：<a href="https://github.com/OatmeaILL" style="color: #3498db;">https://github.com/OatmeaILL</a></p>
+<p>GitHub：<a href="https://github.com/OatmeaILL" style="color: #0067C0;">https://github.com/OatmeaILL</a></p>
 <br>
-<p style="font-size: 14px; color: #e67e22;">
+<p style="font-size: 14px; color: #9D5D00;">
 <b>作者本人8级活跃协会【瑝珑】，编号40384，<br>
 交流群150+，收人拉！！<br>
 进群咨询、获取最新版本！！！</b></p>
 <hr>
-<p style="font-size: 11px; color: #999;">
+<p style="font-size: 11px; color: #8A8A8A;">
 <b>免责声明</b><br>
 本工具仅供交流与学习使用，完全免费，禁止任何形式的倒卖，<br>
 原理为修改本地游戏文件，可能导致游戏损坏、数据异常，并存在封号风险。<br>
@@ -1297,13 +1321,13 @@ _ABOUT_HTML = {
 <hr>
 <p><b>Maimai BPSR Profile &amp; Avatar Customizer</b></p>
 <p>Author: OatmeaILL</p>
-<p>GitHub: <a href="https://github.com/OatmeaILL" style="color: #3498db;">https://github.com/OatmeaILL</a></p>
+<p>GitHub: <a href="https://github.com/OatmeaILL" style="color: #0067C0;">https://github.com/OatmeaILL</a></p>
 <br>
-<p style="font-size: 14px; color: #e67e22;">
+<p style="font-size: 14px; color: #9D5D00;">
 <b>Level 8 active guild【瑝珑】, ID: 40384<br>
 Join the community for support and latest versions!</b></p>
 <hr>
-<p style="font-size: 11px; color: #999;">
+<p style="font-size: 11px; color: #8A8A8A;">
 <b>Disclaimer</b><br>
 This tool is for learning and communication purposes only. It is completely free.<br>
 Reselling is strictly prohibited. It modifies local game files, which may cause<br>
@@ -1315,13 +1339,13 @@ Use at your own risk. The author assumes no responsibility.</p>
 <hr>
 <p><b>麦麦子 BPSR 名刺・アバター変更ツール</b></p>
 <p>作者：OatmeaILL</p>
-<p>GitHub：<a href="https://github.com/OatmeaILL" style="color: #3498db;">https://github.com/OatmeaILL</a></p>
+<p>GitHub：<a href="https://github.com/OatmeaILL" style="color: #0067C0;">https://github.com/OatmeaILL</a></p>
 <br>
-<p style="font-size: 14px; color: #e67e22;">
+<p style="font-size: 14px; color: #9D5D00;">
 <b>レベル8アクティブギルド【瑝珑】、ID: 40384<br>
 コミュニティに参加してサポートと最新バージョンを入手！</b></p>
 <hr>
-<p style="font-size: 11px; color: #999;">
+<p style="font-size: 11px; color: #8A8A8A;">
 <b>免責事項</b><br>
 このツールは学習・交流目的のみです。完全無料で、転売は固く禁止します。<br>
 ローカルゲームファイルを変更するため、ゲームの破損、データ異常、<br>

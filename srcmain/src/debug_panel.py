@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QSpinBox, QPushButto
 from .debug import debug_log
 from .win32_tools import set_game_window_resolution
 from .i18n import t
+from . import theme
 
 
 def create_debug_resize_panel(parent_layout, apply_callback=None):
@@ -35,10 +36,7 @@ def create_debug_resize_panel(parent_layout, apply_callback=None):
     scale_spin.setValue(100)
     layout.addWidget(scale_spin)
     btn = QPushButton(t('debug_btn_apply'))
-    btn.setStyleSheet(
-        "QPushButton { background-color: #e74c3c; color: white; font-weight: bold; "
-        "padding: 6px 14px; border-radius: 4px; }"
-    )
+    theme.set_variant(btn, 'danger')
     group.setVisible(False)
     parent_layout.addWidget(group)
     return group, w_spin, h_spin, scale_spin, btn
