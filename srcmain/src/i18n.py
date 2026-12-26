@@ -1239,6 +1239,18 @@ A. 游戏会对名片和头像做额外的后处理（Bloom 泛光、色彩分�
 
 <p><b>Q. 国服之外的比如国际服、港澳台服可以使用吗？</b><br>
 A. 理论上是没问题，可以试试，有问题就找我反馈。</p>
+
+<p><b>Q. 替换/写入失败怎么办？常见原因和处理方法</b><br>
+A. 失败时程序会自动尝试从备份还原已改动的文件，可对照日志提示处理：<br>
+· 权限不足/文件被占用：先完全退出游戏（包括 WeGame 等后台进程），再以管理员身份运行本程序重试。<br>
+· 磁盘空间不足：清理游戏所在磁盘和系统盘（备份目录）空间后重试。<br>
+· 备份失败：检查 %LOCALAPPDATA%\\SRProfileCustomizer\\bak 是否可写、磁盘是否已满。<br>
+· 数据包解析失败/找不到贴图：游戏更新后资源可能变化，请重新「扫描数据包」并「开始查找」；仍失败可用 WeGame 修复游戏。<br>
+· 贴图写入/打包失败：确认使用最新版本（1.1.2 已修复打包版缺少运行文件导致的写入失败）；将程序加入杀毒软件白名单后重试。<br>
+· 提示回滚失败：备份仍保留在 %LOCALAPPDATA%\\SRProfileCustomizer\\bak，可点击「还原」或手动把备份覆盖回游戏目录，也可用 WeGame 修复游戏。</p>
+
+<p><b>Q. 新版本用不了，想回退到以前能正常使用的旧版本？</b><br>
+A. 先点击「还原」恢复游戏原始文件，再到 GitHub Releases（或网盘）下载之前能正常使用的历史版本 exe 直接运行即可；若旧版本无法自动读取现有配置，重新选择游戏目录并扫描数据包即可。</p>
 """,
     'en': """
 <h2>FAQ</h2>
@@ -1266,6 +1278,18 @@ A. The game applies extra post-processing to cards and avatars (Bloom, color gra
 
 <p><b>Q. Can I use this on international, TW, HK/Macau servers?</b><br>
 A. Theoretically yes. Try it and report any issues.</p>
+
+<p><b>Q. Replacement/writing failed. What are the common causes and fixes?</b><br>
+A. On failure the tool automatically tries to restore modified files from backup. Check the log and try the following:<br>
+· Permission denied / file in use: fully exit the game (including launcher background processes), then run this tool as administrator and retry.<br>
+· Not enough disk space: free up space on the game drive and the system drive (backup folder), then retry.<br>
+· Backup failed: make sure %LOCALAPPDATA%\\SRProfileCustomizer\\bak is writable and the disk is not full.<br>
+· Package parse failed / texture not found: game updates may change resources. Click "Scan Packages" and "Start Search" again; if it still fails, repair the game in WeGame.<br>
+· Texture write/pack failed: make sure you are using the latest version (1.1.2 fixed the missing runtime file in the packaged build); add the tool to your antivirus whitelist and retry.<br>
+· Rollback failed: the backup is still kept in %LOCALAPPDATA%\\SRProfileCustomizer\\bak. Click "Restore", or manually copy the backup back into the game folder, or repair the game in WeGame.</p>
+
+<p><b>Q. The new version does not work for me. How do I go back to an older version that worked?</b><br>
+A. Click "Restore" first to revert the game files, then download a previously working version from GitHub Releases (or the mirror) and run it directly. If the old version cannot read the current configuration automatically, just select the game folder and scan packages again.</p>
 """,
     'ja': """
 <h2>よくある質問</h2>
@@ -1293,6 +1317,18 @@ A. ゲームは名刺とアバターに追加の後処理（Bloom、カラーグ
 
 <p><b>Q. 国際サーバーや台湾、香港/澳門サーバーでも使えますか？</b><br>
 A. 理論上は可能です。試して問題があれば報告してください。</p>
+
+<p><b>Q. 置換/書き込みに失敗しました。よくある原因と対処法は？</b><br>
+A. 失敗時は変更したファイルをバックアップから自動復元します。ログの内容を確認して以下をお試しください：<br>
+・権限不足/ファイル使用中：ゲーム（ランチャーのバックグラウンドプロセスを含む）を完全に終了し、管理者として実行してから再試行してください。<br>
+・ディスク容量不足：ゲームのドライブとシステムドライブ（バックアップ先）の空き容量を確保してから再試行してください。<br>
+・バックアップ失敗：%LOCALAPPDATA%\\SRProfileCustomizer\\bak に書き込めるか、ディスクが満杯でないか確認してください。<br>
+・パッケージ解析失敗/テクスチャが見つからない：ゲーム更新でリソースが変わった可能性があります。「パッケージスキャン」と「検索開始」をやり直してください。それでも失敗する場合は WeGame でゲームを修復してください。<br>
+・テクスチャ書き込み/パッケージング失敗：最新版を使用しているか確認してください（1.1.2 でパッケージ版に不足していたランタイムファイルを修正済み）。セキュリティソフトの除外設定に追加してから再試行してください。<br>
+・ロールバック失敗：バックアップは %LOCALAPPDATA%\\SRProfileCustomizer\\bak に残っています。「復元」をクリックするか、手動でバックアップをゲームフォルダに戻すか、WeGame でゲームを修復してください。</p>
+
+<p><b>Q. 新しいバージョンが使えないので、以前正常に使えていた旧バージョンに戻したい</b><br>
+A. まず「復元」をクリックしてゲームの元のファイルに戻し、GitHub Releases（またはミラー）から以前正常に使えていたバージョンの exe をダウンロードして直接実行してください。旧バージョンが現在の設定を自動で読み込めない場合は、ゲームフォルダを選択してパッケージを再スキャンしてください。</p>
 """,
 }
 

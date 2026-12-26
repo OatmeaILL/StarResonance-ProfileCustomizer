@@ -1306,21 +1306,29 @@ class MainWindow(QMainWindow):
         # 先载入编辑器，成功后再覆盖缓存，避免载入失败却已替换了待写入的缓存图
         if not self._load_image_to_editor(source_path, target_w, target_h):
             return
+        if ptype == 'card':
+            cache_path = os.path.join(self._cache_dir, "card_custom.png")
+        else:
+            cache_path = os.path.join(self._cache_dir, "avatar_custom.png")
+        tmp_path = cache_path + '.tmp'
         try:
             os.makedirs(self._cache_dir, exist_ok=True)
-            if ptype == 'card':
-                cache_path = os.path.join(self._cache_dir, "card_custom.png")
-                self._card_cache_path = cache_path
-            else:
-                cache_path = os.path.join(self._cache_dir, "avatar_custom.png")
-                self._avatar_cache_path = cache_path
-            tmp_path = cache_path + '.tmp'
             thumb.save(tmp_path, 'PNG')
             os.replace(tmp_path, cache_path)
         except Exception as e:
+            try:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+            except OSError:
+                pass
             debug_log(f"载入预设: 写入缓存失败: {e}")
             show_error(self, t('tip'), t('preset_load_failed').format(e))
             return
+        # 仅在缓存落盘成功后更新缓存路径，避免失败时误用旧缓存
+        if ptype == 'card':
+            self._card_cache_path = cache_path
+        else:
+            self._avatar_cache_path = cache_path
         state = rec.get('state') if isinstance(rec.get('state'), dict) else {}
         self._apply_editor_sliders_from_state(state)
         effective_state = dict(state)
@@ -2114,26 +2122,33 @@ class MainWindow(QMainWindow):
             debug_log("裁剪确认: 没有可裁剪的图片")
             show_warning(self, t('tip'), t('msg_no_crop_image'))
             return
-        final_path = ""
+        if self._current_edit_type == 'card':
+            final_path = os.path.join(self._cache_dir, "card_custom.png")
+            log_key = 'log_card_saved'
+        else:
+            final_path = os.path.join(self._cache_dir, "avatar_custom.png")
+            log_key = 'log_avatar_saved'
+        tmp_path = final_path + '.tmp'
         try:
             os.makedirs(self._cache_dir, exist_ok=True)
-            if self._current_edit_type == 'card':
-                final_path = os.path.join(self._cache_dir, "card_custom.png")
-                self._card_cache_path = final_path
-                log_key = 'log_card_saved'
-            else:
-                final_path = os.path.join(self._cache_dir, "avatar_custom.png")
-                self._avatar_cache_path = final_path
-                log_key = 'log_avatar_saved'
             # 临时文件 + 原子替换，避免写包线程读取到写入一半的 PNG
-            tmp_path = final_path + '.tmp'
             cropped.save(tmp_path, 'PNG')
             os.replace(tmp_path, final_path)
         except Exception as e:
+            try:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+            except OSError:
+                pass
             debug_log(f"保存裁剪结果失败: {e}")
             show_error(self, t('msg_image_process_title'),
                 t('msg_image_process_failed').format(final_path, e))
             return
+        # 仅在落盘成功后更新缓存路径，避免保存失败后仍沿用旧缓存被误写入
+        if self._current_edit_type == 'card':
+            self._card_cache_path = final_path
+        else:
+            self._avatar_cache_path = final_path
         debug_log(f"裁剪结果已保存: {final_path} ({cropped.width}x{cropped.height})")
         self.search_log.appendPlainText(t(log_key))
         # 确认裁剪后同步右侧预览为实际落盘效果

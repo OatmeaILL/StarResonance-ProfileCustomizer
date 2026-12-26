@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Unity 相关：UnityPy 兼容层 + PKG 容器解析 + 贴图替换"""
 
+import importlib
 import os
 import struct
 
@@ -9,8 +10,8 @@ from .debug import debug_log
 # ===== UnityPy 兼容层 =====
 # UnityPy 改为首次使用时懒加载：它及其依赖导入会占用约 75MB 内存，
 # 启动时不加载可显著降低空闲内存与启动耗时（调用方在启动搜索/写包前于主线程预热）。
-# 仅在 import UnityPy 期间临时拦截 fmod.dll 加载失败，导入完成后立即恢复全局 ctypes.CDLL，
-# 避免永久替换导致进程内其他模块（或后续音频调用）拿到 _handle=None 的假 CDLL 实例。
+# 仅在导入 UnityPy 及其懒加载子模块期间临时拦截 fmod.dll 加载失败，导入完成后立即恢复
+# 全局 ctypes.CDLL，避免永久替换导致进程内其他模块拿到 _handle=None 的假 CDLL 实例。
 import ctypes as _ctypes
 import threading
 
@@ -43,6 +44,13 @@ def get_unitypy():
                 _ctypes.CDLL = _FmodSafeCDLL
                 try:
                     import UnityPy as _up  # noqa: E402
+                    # UnityPy.export 在 set_image/get_image 时才懒加载，其导入链
+                    # AudioClipConverter -> fmod_toolkit -> pyfmodex 会在导入期加载 fmod.dll；
+                    # 必须在拦截窗口内提前导入，否则冻结版写包时才触发并报 texture_save_failed。
+                    try:
+                        importlib.import_module('UnityPy.export')
+                    except Exception as e:
+                        debug_log(f"UnityPy.export 预导入失败: {e}")
                 finally:
                     _ctypes.CDLL = _orig_CDLL
                 _UnityPy = _up

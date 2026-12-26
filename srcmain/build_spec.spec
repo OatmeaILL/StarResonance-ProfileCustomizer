@@ -26,6 +26,9 @@ src_hiddenimports = collect_submodules('src')
 
 numpy_datas = collect_data_files('numpy')
 archspec_datas = collect_data_files('archspec')
+# fmod_toolkit 的 fmod.dll 在导入期由 pyfmodex 用 ctypes 按相对路径加载，
+# PyInstaller 静态分析找不到，需显式收集，否则 UnityPy.export 导入失败导致写包报 texture_save_failed
+fmod_datas = collect_data_files('fmod_toolkit')
 
 pil_hiddenimports = [
     'PIL.Image',
@@ -209,7 +212,7 @@ a = Analysis(
     binaries=[],
     datas=[
         ('image', 'image'),
-    ] + unitypy_datas + numpy_datas + archspec_datas,
+    ] + unitypy_datas + numpy_datas + archspec_datas + fmod_datas,
     hiddenimports=unitypy_hiddenimports + pil_hiddenimports + src_hiddenimports,
     hookspath=[],
     hooksconfig={},
@@ -270,6 +273,24 @@ a.binaries = [b for b in a.binaries if os.path.basename(b[0]).lower() not in exc
 # 过滤 Qt 自带翻译文件（约 1.5MB）：项目文案全部来自 i18n.py，未使用 QTranslator
 a.datas = [d for d in a.datas
            if 'translations' not in str(d[0]).replace('\\', '/').lower()]
+
+# 打包自检：以下运行时依赖缺失曾导致打包版写包失败（1.1.1 缺 fmod.dll 报 texture_save_failed）
+# 或贴图编解码/资源加载失败；缺任意一项直接让构建失败，避免带着缺陷发布。
+_dest_datas = {str(d[0]).replace('\\', '/').lower() for d in a.datas}
+_dest_bins = {str(b[0]).replace('\\', '/').lower() for b in a.binaries}
+_required_datas = (
+    'archspec/json/cpu/microarchitectures.json',
+    'unitypy/resources/lzma.tpk',
+)
+# .dll/.pyd 会被 PyInstaller 归入 binaries（即便来自 collect_data_files）
+_required_bins = (
+    'fmod_toolkit/libfmod/windows/x64/fmod.dll',
+    'etcpak/_etcpak_none.pyd',
+)
+_missing_runtime = ([p for p in _required_datas if p not in _dest_datas]
+                    + [p for p in _required_bins if p not in _dest_bins])
+if _missing_runtime:
+    raise SystemExit('打包自检失败：exe 缺少必要运行时依赖 ' + ', '.join(_missing_runtime))
 
 pyz = PYZ(a.pure)
 

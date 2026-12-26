@@ -225,6 +225,12 @@ pyinstaller build_spec.spec       # 产物在 srcmain/dist/ 下
 
 ## 更新日志
 
+### 1.1.2
+
+**客户端**
+- 修复打包版写入数据包时提示失败（贴图写入失败）的问题：补全打包时遗漏的音频组件运行文件，并提前加载贴图写入模块，避免名片/头像写入阶段异常
+- 常见问题新增失败原因与处理方法，以及回退到旧版本的方法
+
 ### 1.1.1
 
 **客户端**
@@ -496,6 +502,12 @@ pyinstaller build_spec.spec       # output in srcmain/dist/
 ---
 
 ## Changelog
+
+### 1.1.2
+
+**Client**
+- Fixed package writing failing with a texture write error in the packaged build: bundled the missing audio component runtime file and preloaded the texture writing module to avoid errors during profile card/avatar writing
+- Added common failure causes, fixes, and rollback instructions to the FAQ
 
 ### 1.1.1
 
@@ -771,6 +783,12 @@ pyinstaller build_spec.spec       # 出力先は srcmain/dist/
 ---
 
 ## 更新履歴
+
+### 1.1.2
+
+**クライアント**
+- パッケージ版でデータパッケージの書き込みが「テクスチャ書き込み失敗」でエラーになる問題を修正：パッケージ時に漏れていたオーディオコンポーネントのランタイムファイルを追加し、テクスチャ書き込みモジュールを事前に読み込むようにしました
+- よくある質問に失敗原因・対処法と旧バージョンへの戻し方を追加
 
 ### 1.1.1
 
