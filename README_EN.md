@@ -6,7 +6,7 @@ Profile card and avatar customization tool for **Blue Protocol: Star Resonance**
 
 [中文](README.md) | **English** | [日本語](README_JA.md)
 
-> ⚠ This tool is completely free and source-available (MITNC-1.0). Please do not pay for it. Modifying local game files may result in account suspension. Use at your own risk.
+> ⚠ This tool is completely free and source-available (MITNC-1.1, not OSI open source). Please do not pay for it. Modifying local game files may result in account suspension. Use at your own risk.
 
 ## Features
 
@@ -19,12 +19,40 @@ Profile card and avatar customization tool for **Blue Protocol: Star Resonance**
 - **Interactive workflow** — Automatically adjusts the game window resolution and guides you through the photo steps
 - **Manual window capture** — Manually select the game window if auto-detection fails
 
-## Quick Start
+## Usage
 
-1. Download the latest exe from [Releases](https://github.com/OatmeaILL/StarResonance-ProfileCustomizer/releases) and run it; accept the User Agreement on first launch.
-2. **Select folder & search**: choose the game installation folder (must contain `Star_Data/StreamingAssets/container`), click "Scan Packages" → "Start Search"; card and avatar resources are assigned automatically.
-3. **Edit image**: choose a card or avatar image and adjust the crop box; optionally adjust colors, enable "Match tone" or "Preview", then click "Confirm Crop".
-4. **Apply changes**: make sure the game is running in windowed mode; once the tool shows green "Connected", click "Replace Profile Card / Replace Avatar" and follow the on-screen steps.
+Download the latest exe from [Releases](https://github.com/OatmeaILL/StarResonance-ProfileCustomizer/releases) and run it; accept the User Agreement on first launch.
+
+### 1. Find Resources
+
+![Find Resources](screenshots/search.png)
+
+Choose the game installation folder (must contain `Star_Data/StreamingAssets/container`), then click "Scan Packages" → "Start Search":
+
+- **Quick Search**: tries previously used packages first and stops early; fastest option
+- **Full Search**: scans every package; slower but more thorough
+- Results are automatically assigned as profile card and avatar; you can also select a row and click "Set as Card" / "Set as Avatar" manually
+
+### 2. Edit Image
+
+![Edit Image](screenshots/edit.png)
+
+On the "Edit Image" tab, choose a card or avatar image:
+
+- Drag the blue selection box to adjust the crop; zoom with the mouse wheel or slider; arrow keys nudge by 1px (Shift + arrow = 10px); drag outside the box to pan the image
+- Adjust brightness, contrast, saturation, and color temperature on the right; save or load presets
+- "Match tone" is enabled by default and pre-compensates the image before writing to reduce in-game color shift, shadow lift, and highlight compression
+- Click "Preview" to check the predicted in-game result offline; click "Confirm Crop" when satisfied
+
+### 3. In-Game Result Preview
+
+![In-Game Result Preview](screenshots/preview.png)
+
+Three columns show: processed source / written texture (pre-compensated) / predicted in-game result. Switch between card and avatar, tune Bloom strength and highlight limit, and save the predicted image or written texture; previewing does not consume photo items.
+
+### 4. Apply Changes
+
+Make sure the game is running in windowed mode; once the tool shows green "Connected", click "Replace Profile Card / Replace Avatar" and follow the on-screen steps.
 
 > **Notes**
 > - Enter the guild (association) scene before starting, otherwise later steps may stall.
@@ -105,12 +133,16 @@ pyinstaller build_spec.spec
 
 ## Disclaimer
 
-This tool is **completely free and source-available under MITNC-1.0** (see [LICENSE](LICENSE)). Please do not pay for it.  
+This tool is **completely free and source-available under MITNC-1.1** (see [LICENSE](LICENSE)). Please do not pay for it.  
 It modifies local game files, which may cause game corruption, data anomalies, and **account suspension risk**. Use at your own risk; the author assumes no responsibility for any consequences.
 
 ## License
 
-Released under the **MIT + NO CLAUDE License (MITNC-1.0)**. See [LICENSE](LICENSE) for the full text.
+Released under the **MIT + No Capture License (MITNC-1.1)**. See [LICENSE](LICENSE) for the full text.
+
+- Non-excluded parties enjoy MIT-style freedoms: use, copy, modify, merge, publish, distribute, sublicense, and sell
+- All rights (including text and data mining rights) are reserved against AI labs and their affiliates that train on public knowledge while restricting public research or VIP-gating frontier models; rights resume automatically after 30 consecutive days of cure
+- This is a Source-Available License, not an OSI open source license
 
 ## Author
 
